@@ -1,4 +1,5 @@
 /build/
+startup-runs/
 /cmake-build-*/
 *.model
 *.model.range

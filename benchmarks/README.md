@@ -2,7 +2,7 @@
 
 The prototype compares CPU and CUDA grid searches for RBF C-SVC. Both paths share the LIBSVM solver, fold assignments, scoring and precomputed row layout. [Phase 3](results/phase-03/README.md) adds optional fold-specific scaling and exports ordinary LIBSVM RBF models.
 
-[Phase 5 five-way study and reproduction guide](phase-05.md) · [Measured results and paired release test](results/phase-05/README.md)
+[Phase 5 five-way study and reproduction guide](phase-05.md) · [Measured results and paired release test](results/phase-05/README.md) · [CUDA startup and repeated training](results/startup/README.md)
 
 ## Build
 

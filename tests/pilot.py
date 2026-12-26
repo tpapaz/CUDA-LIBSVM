@@ -8,7 +8,7 @@ from pathlib import Path
 exe, backend = sys.argv[1:]
 
 
-def run(mode, path, error=None, *, twice=False, parallel=False, verify=False):
+def run(mode, path, error=None, *, twice=False, parallel=False, verify=False, overlap=False):
     command = [exe, mode, str(path)]
     if twice:
         command.append("--twice")
@@ -16,6 +16,8 @@ def run(mode, path, error=None, *, twice=False, parallel=False, verify=False):
         command.append("--parallel")
     if verify:
         command.append("--verify")
+    if overlap:
+        command.append("--overlap-init")
     result = subprocess.run(command, text=True, capture_output=True)
     if error:
         assert result.returncode and error in result.stderr, result
@@ -69,6 +71,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert next(r[2:] for r in other if r[0] == "predictions") == labels
     assert [r[2:] for r in concurrent if r[0] == "predictions"] == [labels, labels]
     assert concurrent.count(["counts", "1", "3", "45"]) == 2
+    if backend == "cuda":
+        overlapped = run(backend, base, twice=True, parallel=True, verify=True, overlap=True)
+        assert [r for r in overlapped if r[0] not in ("overlap", "timing")] == [
+            r for r in concurrent if r[0] != "timing"]
+        assert len([r for r in overlapped if r[0] == "overlap"]) == 2
+        run(backend, base.with_name("missing"), "open input", overlap=True)
+    else:
+        run(backend, base, "invalid flag", overlap=True)
     for mode in ([backend, "cpu-repeat"] if backend == "cpu" else [backend]):
         result = run(mode, base)
         assert [r for r in result if r[0] in ("candidate", "best")] == expected

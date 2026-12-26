@@ -2,6 +2,10 @@
 
 #include <cblas.h>
 #include <omp.h>
+#ifdef ENABLE_CUDA
+#include <cuda_runtime_api.h>
+#include <future>
+#endif
 #include <filesystem>
 #include <optional>
 #include <iomanip>
@@ -63,7 +67,7 @@ void check_matrix(bool gpu) {
 enum class Refit { Serial, OpenMP, Kernel };
 
 void search(const std::string& base, const std::string& mode, bool parallel, bool verify,
-            bool scale, const fs::path& output, Refit refit) {
+            bool scale, const fs::path& output, Refit refit, bool overlap) {
     Settings settings;
     settings.minmax = scale;
     const int tasks = int(settings.costs.size()) * (scale ? 1 : settings.folds)
@@ -74,8 +78,26 @@ void search(const std::string& base, const std::string& mode, bool parallel, boo
     auto start = Clock::now();
     Search run;
     auto& data = run.data;
-    data.read(base + ".svm", reference, gpu, workers, scale, !output.empty(),
-              settings.folds, settings.seed, base + ".folds");
+    auto read = [&] {
+        data.read(base + ".svm", reference, gpu, workers, scale, !output.empty(),
+                  settings.folds, settings.seed, base + ".folds");
+    };
+    double first_call = 0.;
+    if (overlap) {
+#ifdef ENABLE_CUDA
+        // Keep CUDA on the calling thread. The backend still checks capacity
+        // immediately before allocation, after the reader knows the shape.
+        auto reading = std::async(std::launch::async, read);
+        auto begin = Clock::now();
+        size_t available, total;
+        auto status = cudaMemGetInfo(&available, &total);
+        first_call = elapsed(begin);
+        reading.get();
+        if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
+#else
+        throw std::runtime_error("CUDA was disabled at build time");
+#endif
+    } else read();
     double load = elapsed(start);
     auto begin = Clock::now();
     run.run(settings, factory, workers, mode != "cpu-repeat", verify);
@@ -83,6 +105,7 @@ void search(const std::string& base, const std::string& mode, bool parallel, boo
     const auto& t = run.timing;
     const auto& best = run.best;
     std::cout << std::setprecision(12);
+    if (overlap) std::cout << "overlap," << first_call << '\n';
     for (auto current : run.scores)
         std::cout << "candidate," << current.c << ',' << current.gamma << ',' << current.correct << '\n';
     const double seconds = elapsed(begin);
@@ -130,7 +153,7 @@ void search(const std::string& base, const std::string& mode, bool parallel, boo
 int main(int argc, char** argv) try {
     svm_set_print_string_function([](const char*) {});
     const std::string mode = argc > 1 ? argv[1] : "";
-    bool twice = false, parallel = false, verify = false, scale = false;
+    bool twice = false, parallel = false, verify = false, scale = false, overlap = false;
     fs::path output;
     std::optional<Refit> requested_refit;
     for (int i = 3; i < argc; ++i) {
@@ -139,6 +162,7 @@ int main(int argc, char** argv) try {
         else if (flag == "--parallel") parallel = true;
         else if (flag == "--verify") verify = true;
         else if (flag == "--minmax") scale = true;
+        else if (flag == "--overlap-init" && mode == "cuda") overlap = true;
         else if (flag == "--refit" && i + 1 < argc && !requested_refit) {
             const std::string value = argv[++i];
             if (value == "serial") requested_refit = Refit::Serial;
@@ -154,7 +178,7 @@ int main(int argc, char** argv) try {
     if (argc < 3 || (mode != "cpu" && mode != "cpu-repeat" && mode != "reference" && mode != "cuda")
         || (argc > 3 && std::string(argv[2]) == "--check")
         || (twice && mode != "cpu" && mode != "cuda"))
-        throw std::runtime_error("usage: pilot reference|cpu|cpu-repeat|cuda DATA_PREFIX|--check [--twice] [--parallel] [--verify] [--minmax] [--export NEW_DIR] [--refit serial|omp|kernel]");
+        throw std::runtime_error("usage: pilot reference|cpu|cpu-repeat|cuda DATA_PREFIX|--check [--twice] [--parallel] [--verify] [--minmax] [--overlap-init] [--export NEW_DIR] [--refit serial|omp|kernel]");
     if (requested_refit && (output.empty() || mode == "reference"))
         throw std::runtime_error("--refit requires cpu or cuda with --export");
     const auto refit = requested_refit.value_or(
@@ -163,11 +187,11 @@ int main(int argc, char** argv) try {
     if (paired_export && !fs::create_directory(output))
         throw std::runtime_error("output directory already exists");
     if (std::string(argv[2]) == "--check") check_matrix(mode == "cuda");
-    else search(argv[2], mode, parallel, verify, scale, paired_export ? output / "cold" : output, refit);
+    else search(argv[2], mode, parallel, verify, scale, paired_export ? output / "cold" : output, refit, overlap);
     if (twice) {
         // Keep process/runtime state only. Recreate the handle, buffers, upload,
         // distances and solver to avoid crediting cached results to CUDA.
-        search(argv[2], mode, parallel, verify, scale, paired_export ? output / "warm" : output, refit);
+        search(argv[2], mode, parallel, verify, scale, paired_export ? output / "warm" : output, refit, overlap);
         std::cout << "threads," << openblas_get_num_threads() << ',' << omp_get_max_threads() << '\n';
     }
     return 0;
