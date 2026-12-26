@@ -33,10 +33,7 @@ public:
     virtual void rows(int first, int count, double gamma, double* output, Times& times) = 0;
 };
 
-std::unique_ptr<Backend> cpu_backend(Shape s, const double* x);
-#ifdef ENABLE_CUDA
 std::unique_ptr<Backend> cuda_backend(Shape s, const double* x, Times& times);
-#endif
 
 // Row IDs stay fixed even when LIBSVM reorders a fold's array of pointers.
 class KernelMatrix {

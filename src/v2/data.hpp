@@ -8,6 +8,7 @@
 #include <fstream>
 #include <cstdint>
 #include <map>
+#include <random>
 #include <stdexcept>
 #include <string>
 #ifdef _WIN32
@@ -17,7 +18,6 @@
 #include <windows.h>
 #endif
 
-constexpr int folds = 5;
 constexpr int cache_mb = 64;
 constexpr size_t mib = 1ull << 20;
 static_assert(sizeof(size_t) == 8);
@@ -55,17 +55,48 @@ struct Data {
     std::vector<std::vector<svm_node>> raw;
     std::vector<svm_node*> rows;
 
-    void read(const std::string& base, bool reference, bool gpu) {
-        std::ifstream input(base + ".svm"), indices(base + ".folds");
-        if (!input || !indices) throw std::runtime_error("missing .svm or .folds input");
+    // Use a specified shuffle so folds are portable across standard libraries.
+    void stratify(int folds, uint32_t seed) {
+        std::map<int, std::vector<int>> groups;
+        for (int i = 0; i < s.n; ++i) groups[int(labels[i])].push_back(i);
+        if (groups.size() < 2) throw std::runtime_error("need at least two classes");
+        std::mt19937 rng(seed);
+        int next = 0;
+        for (auto& entry : groups) {
+            auto& ids = entry.second;
+            if (ids.size() < size_t(folds))
+                throw std::runtime_error("each class needs at least one row per fold");
+            for (uint32_t i = uint32_t(ids.size()); i > 1; --i) {
+                uint32_t r;
+                do { r = rng(); } while (r < (0u - i) % i);
+                std::swap(ids[i - 1], ids[r % i]);
+            }
+            for (int id : ids) {
+                fold[id] = next;
+                next = (next + 1) % folds;
+            }
+        }
+    }
+
+    void read(const std::string& file, bool reference, bool gpu, int workers,
+              bool scale, bool export_model, int folds, uint32_t seed,
+              const std::string& saved_folds = {}) {
+        std::ifstream input(file), indices;
+        if (!input) throw std::runtime_error("cannot open input " + file);
+        if (!saved_folds.empty()) {
+            indices.open(saved_folds);
+            if (!indices) throw std::runtime_error("cannot open folds " + saved_folds);
+        }
         std::string line;
         std::map<int, std::vector<int>> counts;
         int previous = -1;
-        size_t nonzeros = 0;
+        size_t held_values = 0;
+        const bool need_rows = reference || export_model;
         for (int pass = 0; pass < 2; ++pass) {
             size_t row = 0;
             int train = 0;
             while (std::getline(input, line)) {
+                if (line.find('\0') != std::string::npos) throw std::runtime_error("invalid input byte");
                 if (line.size() > INT_MAX || row >= INT_MAX - 2)
                     throw std::runtime_error("input too large");
                 char* p = line.data();
@@ -76,8 +107,9 @@ struct Data {
                     throw std::runtime_error("invalid class label");
                 p = end;
                 if (!pass) {
-                    int id, f;
-                    if (!(indices >> id >> f) || id <= previous || f < -1 || f >= folds)
+                    int id = int(row), f = 0;
+                    if (!saved_folds.empty() &&
+                        (!(indices >> id >> f) || id <= previous || f < -1 || f >= folds))
                         throw std::runtime_error("invalid row ID or fold assignment");
                     previous = id;
                     source.push_back(id);
@@ -85,7 +117,7 @@ struct Data {
                     fold.push_back(f);
                     if (f >= 0) {
                         ++s.n;
-                        ++counts.try_emplace(int(label), folds, 0).first->second[f];
+                        if (!saved_folds.empty()) ++counts.try_emplace(int(label), folds, 0).first->second[f];
                     }
                 } else if (row >= labels.size() || labels[row] != label) {
                     throw std::runtime_error("input changed during read");
@@ -104,43 +136,47 @@ struct Data {
                         throw std::runtime_error("invalid feature value");
                     p = end;
                     if (!pass) {
-                        ++nonzeros;
                         if (fold[row] >= 0) s.d = std::max(s.d, last);
-                    } else if (reference) {
-                        raw[row].push_back({last, v});
+                        else ++held_values;
                     } else if (fold[row] >= 0) {
                         if (last > s.d) throw std::runtime_error("input changed during read");
                         x[size_t(train) * s.d + last - 1] = v;
-                    }
+                    } else if (need_rows) raw[row].push_back({last, v});
                 }
-                if (pass && reference) {
+                if (pass && need_rows && fold[row] < 0)
                     raw[row].push_back({-1, 0.});
-                    rows.push_back(raw[row].data());
-                }
                 if (fold[row++] >= 0) ++train;
             }
             if (!input.eof() || row != labels.size()) throw std::runtime_error("input read failed");
             if (pass) break;
             std::string extra;
-            if (indices >> extra || counts.size() < 2 || !s.d)
+            if (saved_folds.empty()) stratify(folds, seed);
+            if (!s.d || (!saved_folds.empty() && (indices >> extra || counts.size() < 2)))
                 throw std::runtime_error("invalid fold count, classes or dimensions");
             for (const auto& entry : counts)
                 if (std::count(entry.second.begin(), entry.second.end(), 0) != 0)
                     throw std::runtime_error("each fold must contain every class");
             Budget ram;
-            ram.add(cache_mb + 64, mib); // solver cache and BLAS headroom
-            ram.add(row, 512); // labels, fold vectors, pointers and solver state
-            if (reference) {
-                ram.add(nonzeros + row, 2 * sizeof(svm_node));
-            } else {
+            ram.add(size_t(cache_mb) * workers + 64, mib); // private caches and BLAS headroom
+            ram.add(row, size_t(512) * workers); // labels, fold vectors, pointers and solver state
+            ram.add(s.features(), sizeof(double));
+            if (scale) {
                 ram.add(s.features(), sizeof(double));
+                ram.add(s.d, 3 * sizeof(double));
+            }
+            if (need_rows) {
+                ram.add(s.features() + row, sizeof(svm_node));
+                ram.add(held_values + row, 2 * sizeof(svm_node));
+                if (scale) ram.add((row - s.n) * s.d, sizeof(svm_node));
+            }
+            if (!reference) {
                 ram.add(s.square() + 2ull * s.n, sizeof(svm_node));
                 ram.add(s.slab(), sizeof(double));
                 if (!gpu) ram.add(s.square() + s.n, sizeof(double));
             }
             check_capacity("RAM", ram.bytes, available_ram());
-            if (reference) raw.resize(row);
-            else x.resize(s.features());
+            if (need_rows) raw.resize(row);
+            x.resize(s.features());
             input.clear();
             input.seekg(0);
         }

@@ -39,8 +39,8 @@ Stage medians exclude some shared allocations and loop overhead and need not sum
 
 ## Environment and verification
 
-- Linux x86-64, Ubuntu 22.04.5, kernel 6.8.0-149, i9-14900K, 125 GiB RAM, one RTX A6000 with 49,140 MiB, driver 620.70.06. Shared machine with four idle notebook kernels at the initial check. No exclusivity claim.
-- GCC 11.4.0, CMake 3.31.6 Release, CUDA 11.7.64 targeting SM 86, cuBLAS 11.10.1.25, pthread OpenBLAS 0.3.20, Python 3.10.12. Affinity 0,2,4,6, nice +12, four OpenBLAS and OpenMP threads, passive OpenMP waiting. One pilot process at a time with a separate activity monitor. Increasing the CPU thread budget could change this result.
+- Linux x86-64, Ubuntu 22.04, i9-14900K and RTX A6000. Shared hardware may affect timings.
+- GCC 11.4.0, CMake 3.31.6 Release, CUDA 11.7.64 targeting SM 86, cuBLAS 11.10.1.25, pthread OpenBLAS 0.3.20, Python 3.10.12. Four OpenBLAS and OpenMP threads on four performance cores, passive OpenMP waiting. Increasing the CPU thread budget could change this result.
 - Linux Release CPU and CUDA CTest passed. Linux Debug CPU CTest also passed with AddressSanitizer and UndefinedBehaviorSanitizer. An earlier build had a C++ class name collision with upstream LIBSVM. The corrected build passed before measurement.
 - Native Windows x64 CPU CTest passed with MinGW-w64 GCC 16.2.0, CMake 3.31.6, Ninja and OpenBLAS 0.3.34. Windows CUDA remains untested.
 

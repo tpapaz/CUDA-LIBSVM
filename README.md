@@ -1,9 +1,26 @@
-CUDA: GPU-accelerated LIBSVM
-====
+# CUDA-LIBSVM v2
 
-**v2 research branch** · [Build and run the Phase 1–2 prototype](benchmarks/README.md) · [Pilot results and review](benchmarks/results/pilot-01/README.md)
+Tune RBF classifiers with CUDA and export a standard LIBSVM model. The GPU computes distances and kernels. LIBSVM solves the training problems on the CPU. The installed command and C++17 library require a supported CUDA GPU. This research branch is under evaluation.
 
-The original v1.2 documentation follows. The v2 pilot builds separately with CMake and unmodified LIBSVM 3.37.
+**[Build and use the CLI and C++ library](docs/training.md)** · [Working example](examples/train.cpp) · [Phase 4 verification](docs/phase-04.md)
+
+From the repository root with the installed command and upstream LIBSVM tools on your path, use a fresh output name.
+
+```sh
+cuda-libsvm train examples/train.svm --folds 5 --seed 42 --scale minmax --output digits.model
+svm-scale -r digits.model.range examples/test.svm > scaled.svm
+svm-predict scaled.svm digits.model predictions.txt
+```
+
+Omit `--scale minmax` for prepared features and pass test data in the same units directly to `svm-predict`. The report includes all candidates in `digits.model.scores.csv` and row assignments in `digits.model.folds`.
+
+**v2 research branch** · [Build and run the prototype](benchmarks/README.md) · [First pilot](benchmarks/results/pilot-01/README.md) · [CUDA startup, dataset size and CPU threads](benchmarks/results/pilot-02/README.md) · [Parallel LIBSVM fits](benchmarks/results/pilot-03/README.md)
+
+**Phase 3** · [Train and export a model](benchmarks/README.md#train-and-export-a-model) · [Scaling and prediction checks](benchmarks/results/phase-03/README.md) · [Final training strategies](benchmarks/results/refits/README.md) · [CPU and CUDA crossover study](benchmarks/results/crossover/README.md)
+
+## Historical v1.2 documentation
+
+The original v1.2 documentation follows. Version 2 builds separately with CMake and unmodified LIBSVM 3.37.
 
 **LIBSVM Accelerated with GPU using the CUDA Framework**
 

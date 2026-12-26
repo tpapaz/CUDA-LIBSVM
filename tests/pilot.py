@@ -8,8 +8,15 @@ from pathlib import Path
 exe, backend = sys.argv[1:]
 
 
-def run(mode, path, error=None):
-    result = subprocess.run([exe, mode, str(path)], text=True, capture_output=True)
+def run(mode, path, error=None, *, twice=False, parallel=False, verify=False):
+    command = [exe, mode, str(path)]
+    if twice:
+        command.append("--twice")
+    if parallel:
+        command.append("--parallel")
+    if verify:
+        command.append("--verify")
+    result = subprocess.run(command, text=True, capture_output=True)
     if error:
         assert result.returncode and error in result.stderr, result
         return
@@ -35,6 +42,28 @@ with tempfile.TemporaryDirectory() as tmp:
     expected = [r for r in reference if r[0] in ("candidate", "best")]
     assert len(expected) == 10 and expected[-1][-1] == "20"
     assert expected[-1][1:] == expected[0][1:]  # tied, smallest C then gamma
+    # The last cached gamma lost the tie. Rebuild only the kernel from distances.
+    dest = Path(tmp) / "tied"
+    tied = subprocess.run([exe, backend, base, "--twice", "--export", dest],
+                          text=True, capture_output=True, check=True)
+    assert tied.stdout.count("final_kernel,0,1,") == 2
+    cold = dest / "cold" / "classifier.model"
+    assert "gamma 3.0517578125e-05" in cold.read_text().splitlines()
+    assert cold.read_bytes() == (dest / "warm" / "classifier.model").read_bytes()
+    assert [r for r in csv.reader(tied.stdout.splitlines()) if r[0] == "held"] == [
+        r for r in reference if r[0] == "held"] * 2
+    pair = run(backend, base, twice=True)
+    assert [r for r in pair if r[0] in ("candidate", "best")] == expected * 2
+    assert pair.count(["counts", "1", "3", "45"]) == 2
+    assert sum(r[0] == "timing" for r in pair) == 2
+    assert pair[-1][0] == "threads"
+    serial = run(backend, base, verify=True)
+    concurrent = run(backend, base, twice=True, parallel=True, verify=True)
+    assert [r for r in concurrent if r[0] in ("candidate", "best")] == expected * 2
+    labels = next(r[2:] for r in serial if r[0] == "predictions")
+    assert len(labels) == 9 * 20
+    assert [r[2:] for r in concurrent if r[0] == "predictions"] == [labels, labels]
+    assert concurrent.count(["counts", "1", "3", "45"]) == 2
     for mode in ([backend, "cpu-repeat"] if backend == "cpu" else [backend]):
         result = run(mode, base)
         assert [r for r in result if r[0] in ("candidate", "best")] == expected

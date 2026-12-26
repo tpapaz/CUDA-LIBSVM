@@ -1,3 +1,11 @@
 /build/
+/cmake-build-*/
+*.model
+*.model.range
+*.model.folds
+*.model.scores.csv
+*.model.partial/
+/scaled.svm
+/predictions.txt
 /.idea/
 __pycache__/

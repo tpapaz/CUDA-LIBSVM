@@ -1,22 +1,35 @@
-#include "data.hpp"
+#include "search.hpp"
 
+#include <cblas.h>
+#include <omp.h>
+#include <filesystem>
+#include <optional>
 #include <iomanip>
 #include <iostream>
-#include <tuple>
+
+extern "C" svm_model* train_omp(const svm_problem*, const svm_parameter*);
+extern "C" void destroy_omp(svm_model**);
+
+std::unique_ptr<Backend> cpu_backend(Shape, const double*);
 
 namespace {
-std::unique_ptr<Backend> make_backend(bool gpu, Shape s, const double* x, Times& t) {
+using namespace cuda_libsvm;
+using namespace cuda_libsvm::detail;
+namespace fs = std::filesystem;
+Factory make_backend(bool gpu) {
     if (gpu) {
 #ifdef ENABLE_CUDA
-        return cuda_backend(s, x, t);
+        return cuda_backend;
 #else
         throw std::runtime_error("CUDA was disabled at build time");
 #endif
     }
-    auto start = Clock::now();
-    auto result = cpu_backend(s, x);
-    t.init += elapsed(start);
-    return result;
+    return [](Shape s, const double* x, Times& t) {
+        auto start = Clock::now();
+        auto result = cpu_backend(s, x);
+        t.init += elapsed(start);
+        return result;
+    };
 }
 
 void check_matrix(bool gpu) {
@@ -27,7 +40,7 @@ void check_matrix(bool gpu) {
     x[13 * s.d] += 1e-6;
     Times t;
     KernelMatrix kernel(s);
-    auto backend = make_backend(gpu, s, x.data(), t);
+    auto backend = make_backend(gpu)(s, x.data(), t);
     backend->distances(t);
     for (double gamma : {0.125, 2.}) {
         kernel.generate(*backend, gamma, t);
@@ -47,113 +60,116 @@ void check_matrix(bool gpu) {
     }
 }
 
-struct Candidate {
-    double c, gamma;
-    int correct = -1;
-};
+enum class Refit { Serial, OpenMP, Kernel };
 
-// One common training path for raw RBF and both precomputed backends.
-// For the reference holdout pass, validation_fold == -1.
-int evaluate(const Data& data, const std::vector<svm_node*>& rows, bool reference,
-             Candidate candidate, int validation_fold) {
-    std::vector<svm_node*> train, valid;
-    std::vector<double> y;
-    std::vector<size_t> indices;
-    size_t kernel_row = 0;
-    for (size_t i = 0; i < data.labels.size(); ++i) {
-        if (data.fold[i] < 0 && validation_fold != -1) continue;
-        auto* row = rows[reference ? i : kernel_row++];
-        if (data.fold[i] == validation_fold) {
-            valid.push_back(row);
-            indices.push_back(i);
-        } else {
-            train.push_back(row);
-            y.push_back(data.labels[i]);
-        }
-    }
-    svm_problem problem{int(y.size()), y.data(), train.data()};
-    svm_parameter p{};
-    p.svm_type = C_SVC;
-    p.kernel_type = reference ? RBF : PRECOMPUTED;
-    p.C = candidate.c;
-    p.gamma = candidate.gamma;
-    p.eps = .001;
-    p.cache_size = cache_mb;
-    p.shrinking = 1;
-    if (auto* error = svm_check_parameter(&problem, &p)) throw std::runtime_error(error);
-    auto* model = svm_train(&problem, &p);
-    int correct = 0;
-    for (size_t j = 0; j < valid.size(); ++j) {
-        double prediction = svm_predict(model, valid[j]);
-        const auto i = indices[j];
-        correct += prediction == data.labels[i];
-        if (validation_fold == -1)
-            std::cout << "held," << data.source[i] << ',' << data.labels[i] << ',' << prediction << '\n';
-    }
-    svm_free_and_destroy_model(&model);
-    return correct;
-}
-
-void search(const std::string& base, const std::string& mode) {
+void search(const std::string& base, const std::string& mode, bool parallel, bool verify,
+            bool scale, const fs::path& output, Refit refit) {
+    Settings settings;
+    settings.minmax = scale;
+    const int tasks = int(settings.costs.size()) * (scale ? 1 : settings.folds);
+    const int workers = parallel ? std::min(tasks, omp_get_max_threads()) : 1;
     const bool reference = mode == "reference", gpu = mode == "cuda";
-    const bool reuse = mode != "cpu-repeat";
+    const auto factory = reference ? nullptr : make_backend(gpu);
     auto start = Clock::now();
-    Data data;
-    data.read(base, reference, gpu);
+    Search run;
+    auto& data = run.data;
+    data.read(base + ".svm", reference, gpu, workers, scale, !output.empty(),
+              settings.folds, settings.seed, base + ".folds");
     double load = elapsed(start);
     auto begin = Clock::now();
-    Times t;
-    std::unique_ptr<KernelMatrix> kernel;
-    std::unique_ptr<Backend> backend;
-    if (!reference) {
-        backend = make_backend(gpu, data.s, data.x.data(), t);
-        kernel = std::make_unique<KernelMatrix>(data.s);
-    }
-    Candidate best{};
+    run.run(settings, factory, workers, mode != "cpu-repeat", verify);
+    if (refit != Refit::Kernel) run.retained.reset();
+    const auto& t = run.timing;
+    const auto& best = run.best;
     std::cout << std::setprecision(12);
-    for (int exponent : {-15, -13, -11}) {
-        double gamma = std::ldexp(1., exponent);
-        bool kernel_ready = false;
-        for (double c : {0.5, 2., 8.}) {
-            if (!reference && !kernel_ready) {
-                if (!reuse || !t.distances) {
-                    backend->distances(t);
-                    ++t.distances;
-                }
-                kernel->generate(*backend, gamma, t);
-                kernel_ready = reuse;
-            }
-            auto solve = Clock::now();
-            Candidate current{c, gamma, 0};
-            for (int f = 0; f < folds; ++f) {
-                current.correct += evaluate(data, reference ? data.rows : kernel->rows, reference, current, f);
-                ++t.fits;
-            }
-            t.solver += elapsed(solve);
-            std::cout << "candidate," << c << ',' << gamma << ',' << current.correct << '\n';
-            if (current.correct > best.correct ||
-                (current.correct == best.correct && std::tie(c, gamma) < std::tie(best.c, best.gamma)))
-                best = current;
-        }
-    }
+    for (auto current : run.scores)
+        std::cout << "candidate," << current.c << ',' << current.gamma << ',' << current.correct << '\n';
     const double seconds = elapsed(begin);
     std::cout << "best," << best.c << ',' << best.gamma << ',' << best.correct << '\n'
               << "counts," << t.distances << ',' << t.kernels << ',' << t.fits << '\n'
               << "timing," << mode << ',' << data.s.n << ',' << data.s.d << ',' << load << ','
               << t.init << ',' << t.upload << ',' << t.distance << ',' << t.rbf << ',' << t.download
               << ',' << t.pack << ',' << t.solver << ',' << seconds << '\n';
-    if (reference && data.labels.size() > size_t(data.s.n))
-        evaluate(data, data.rows, true, best, -1);
+    if (!output.empty() || (reference && data.labels.size() > size_t(data.s.n))) {
+        std::cout.flush();
+        const bool precomputed = refit == Refit::Kernel;
+        const auto seconds = run.prepare(settings, precomputed ? factory : nullptr);
+        std::cout << "final_kernel," << run.extra.distances << ',' << run.extra.kernels << ','
+                  << seconds << '\n';
+        const auto fit = Clock::now();
+        auto model = run.fit(precomputed, refit == Refit::OpenMP ? Solver{train_omp, destroy_omp} : Solver{});
+        if (!output.empty()) {
+            const auto write = Clock::now();
+            if (!fs::create_directory(output)) throw std::runtime_error("output directory already exists");
+            if (run.range) run.range->save((output / "classifier.range").string());
+            if (svm_save_model((output / "classifier.model").string().c_str(), model.get()))
+                throw std::runtime_error("failed to write RBF model");
+            const auto saved = Clock::now();
+            std::cout << "refit," << data.s.n << ','
+                      << std::chrono::duration<double>(write - fit).count() << ','
+                      << std::chrono::duration<double>(saved - write).count() << ','
+                      << std::chrono::duration<double>(saved - start).count() << '\n' << std::flush;
+        }
+        for (size_t i = 0; i < data.labels.size(); ++i)
+            if (data.fold[i] < 0)
+                std::cout << "held," << data.source[i] << ',' << data.labels[i] << ','
+                          << svm_predict(model.get(), data.rows[i]) << '\n';
+    }
+    if (verify) {
+        const auto& predictions = run.predictions;
+        auto stride = data.labels.size();
+        std::cout << "predictions," << run.team_size;
+        for (size_t i = 0; i < predictions.size(); ++i)
+            if (data.fold[i % stride] >= 0) std::cout << ',' << predictions[i];
+        std::cout << '\n';
+    }
 }
 } // namespace
 
 int main(int argc, char** argv) try {
     svm_set_print_string_function([](const char*) {});
     const std::string mode = argc > 1 ? argv[1] : "";
-    if (argc != 3 || (mode != "cpu" && mode != "cpu-repeat" && mode != "reference" && mode != "cuda"))
-        throw std::runtime_error("usage: pilot reference|cpu|cpu-repeat|cuda DATA_PREFIX|--check");
+    bool twice = false, parallel = false, verify = false, scale = false;
+    fs::path output;
+    std::optional<Refit> requested_refit;
+    for (int i = 3; i < argc; ++i) {
+        const std::string flag = argv[i];
+        if (flag == "--twice") twice = true;
+        else if (flag == "--parallel") parallel = true;
+        else if (flag == "--verify") verify = true;
+        else if (flag == "--minmax") scale = true;
+        else if (flag == "--refit" && i + 1 < argc && !requested_refit) {
+            const std::string value = argv[++i];
+            if (value == "serial") requested_refit = Refit::Serial;
+            else if (value == "omp") requested_refit = Refit::OpenMP;
+            else if (value == "kernel") requested_refit = Refit::Kernel;
+            else throw std::runtime_error("expected --refit serial|omp|kernel");
+        }
+        else if (flag == "--export" && i + 1 < argc && output.empty()) {
+            output = argv[++i];
+            if (output.empty() || fs::exists(output)) throw std::runtime_error("expected a new output directory");
+        } else throw std::runtime_error("invalid flag " + flag);
+    }
+    if (argc < 3 || (mode != "cpu" && mode != "cpu-repeat" && mode != "reference" && mode != "cuda")
+        || (argc > 3 && std::string(argv[2]) == "--check")
+        || ((twice || parallel) && mode != "cpu" && mode != "cuda")
+        || (mode == "cpu-repeat" && argc > 3))
+        throw std::runtime_error("usage: pilot reference|cpu|cpu-repeat|cuda DATA_PREFIX|--check [--twice] [--parallel] [--verify] [--minmax] [--export NEW_DIR] [--refit serial|omp|kernel]");
+    if (requested_refit && (output.empty() || mode == "reference"))
+        throw std::runtime_error("--refit requires cpu or cuda with --export");
+    const auto refit = requested_refit.value_or(
+        output.empty() || mode == "reference" ? Refit::Serial : Refit::Kernel);
+    const bool paired_export = twice && !output.empty();
+    if (paired_export && !fs::create_directory(output))
+        throw std::runtime_error("output directory already exists");
     if (std::string(argv[2]) == "--check") check_matrix(mode == "cuda");
-    else search(argv[2], mode);
+    else search(argv[2], mode, parallel, verify, scale, paired_export ? output / "cold" : output, refit);
+    if (twice) {
+        // Keep process/runtime state only. Recreate the handle, buffers, upload,
+        // distances and solver to avoid crediting cached results to CUDA.
+        search(argv[2], mode, parallel, verify, scale, paired_export ? output / "warm" : output, refit);
+        std::cout << "threads," << openblas_get_num_threads() << ',' << omp_get_max_threads() << '\n';
+    }
     return 0;
 } catch (const std::exception& e) {
     std::cerr << "pilot: " << e.what() << '\n';
