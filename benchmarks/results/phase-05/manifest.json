@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-26",
+  "base_revision": "16d62232645256b371659d1913e6d4d9f5dbe835",
+  "changes": "Phase 5 benchmark harness and parallel direct LIBSVM reference in this tree",
+  "source_sha256": {
+    "benchmarks/pilot.cpp": "a690db710ed8c9fc327406eec4dc9e16270e5ba206b82ae2baf29cd9c6b1c19e",
+    "src/v2/search.cpp": "1a8f0e49925ed752b261bf9f7e0ed35137ba03f99c06fff583e28f234584ac80",
+    "benchmarks/external.py": "3bd8ff0f2e4cb390c10e1affc2b9a5e011a5c989279a62c82f0be2342e618860"
+  },
+  "hardware": {
+    "cpu": "Intel Core i9-14900K",
+    "gpu": "NVIDIA RTX A6000",
+    "gpu_count": 1,
+    "vram_mib": 49140,
+    "ram_gib": 128
+  },
+  "software": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "compiler": "GCC 11.4.0",
+    "cmake": "3.31.6",
+    "build": "Release, sm_86",
+    "cuda": "11.7.64",
+    "openblas": "0.3.20",
+    "libsvm": "3.37",
+    "driver": "620.70.06",
+    "python": "3.10.12",
+    "packages": "../../requirements-study.txt",
+    "thundersvm": "5c6a056ac7f474b085d5415c81c5d48a1419642a",
+    "cuml": "25.10.0, CUDA 12.9 wheels"
+  },
+  "sources": {
+    "binaries/linux/train_set": "b4a154272dd87f23a1c77b4bb4640b2e45e8383ef5ad9105024eb8aa474072e2",
+    "https://archive.ics.uci.edu/static/public/170/gisette.zip": "430bb631b3e494659f13763c117f06f5aa8a269b0d8e13ccf5b71d95303f3808"
+  },
+  "inputs": "inputs.csv",
+  "threads": {
+    "physical_cores": 8,
+    "OMP_NUM_THREADS": 8,
+    "OPENBLAS_NUM_THREADS": 8,
+    "OMP_WAIT_POLICY": "PASSIVE",
+    "OMP_DYNAMIC": false
+  },
+  "precision": {
+    "cpu": "FP64 distances",
+    "cuda": "FP64 distances",
+    "reference": "LIBSVM RBF, FP64 features and default float cache",
+    "thunder": "FP32 kernel and dense inputs",
+    "cuml": "FP64 inputs"
+  },
+  "solver": {
+    "type": "RBF C-SVC",
+    "tolerance": 0.001,
+    "libsvm_cache_mib": 64,
+    "cuml_cache_mib": 256,
+    "thundersvm_max_mem_size": 1024
+  },
+  "seed": 42,
+  "folds": 5,
+  "costs": [
+    0.5,
+    2,
+    8
+  ],
+  "gamma_exponents": [
+    -15,
+    -13,
+    -11
+  ],
+  "order": "Fresh process per trial, CPU first for odd pairs and CUDA first for even pairs",
+  "thresholds": {
+    "pairs": 12,
+    "minimum_wins": 11,
+    "minimum_median": 1.2,
+    "maximum_correct_loss_per_1000": 1,
+    "maximum_export_mismatches": 0
+  },
+  "units": {
+    "times": "seconds",
+    "memory": "KiB in timings.csv, MiB in summary.csv",
+    "interval_ms": 25,
+    "small_interval_ms": 1
+  }
+}

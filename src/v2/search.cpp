@@ -54,7 +54,8 @@ void Search::run(const Settings& settings, Factory factory, int workers, bool re
     const auto& gammas = settings.gammas;
     const bool scale = settings.minmax;
     const int active = scale ? 1 : settings.folds;
-    const int batch = reuse ? int(costs.size()) : 1;
+    // Direct RBF fits share no kernel and can span gamma values in parallel.
+    const int batch = !factory ? int(costs.size() * gammas.size()) : (reuse ? int(costs.size()) : 1);
     const int jobs = batch * active;
     const auto stride = data.labels.size();
     if (factory) kernel = std::make_unique<KernelMatrix>(data.s);

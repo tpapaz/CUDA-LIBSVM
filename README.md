@@ -4,6 +4,10 @@ Tune RBF classifiers with CUDA and export a standard LIBSVM model. The GPU compu
 
 **[Build and use the CLI and C++ library](docs/training.md)** · [Working example](examples/train.cpp) · [Phase 4 verification](docs/phase-04.md)
 
+**[Phase 5 benchmark results](benchmarks/results/phase-05/README.md)** · [Reproduce the study](benchmarks/phase-05.md)
+
+On Gisette, CUDA won all 12 paired runs with fold-specific scaling at 6,000 rows. The optimized CPU won all 12 runs with prepared features at 4,000 rows. The release requires both workloads to pass and remains on hold.
+
 From the repository root with the installed command and upstream LIBSVM tools on your path, use a fresh output name.
 
 ```sh

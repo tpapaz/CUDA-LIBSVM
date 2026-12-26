@@ -62,6 +62,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [r for r in concurrent if r[0] in ("candidate", "best")] == expected * 2
     labels = next(r[2:] for r in serial if r[0] == "predictions")
     assert len(labels) == 9 * 20
+    if backend == "cpu":
+        for mode in ("reference", "cpu-repeat"):
+            other = run(mode, base, parallel=True, verify=True)
+            assert [r for r in other if r[0] in ("candidate", "best")] == expected
+            assert next(r[2:] for r in other if r[0] == "predictions") == labels
     assert [r[2:] for r in concurrent if r[0] == "predictions"] == [labels, labels]
     assert concurrent.count(["counts", "1", "3", "45"]) == 2
     for mode in ([backend, "cpu-repeat"] if backend == "cpu" else [backend]):

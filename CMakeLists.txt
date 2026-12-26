@@ -58,6 +58,8 @@ if(BUILD_PILOT)
     if(ENABLE_CUDA)
         target_compile_definitions(pilot PRIVATE ENABLE_CUDA)
         target_link_libraries(pilot PRIVATE cuda_libsvm)
+        add_executable(check_export benchmarks/check_export.cpp)
+        target_link_libraries(check_export PRIVATE cuda_libsvm)
     endif()
 endif()
 

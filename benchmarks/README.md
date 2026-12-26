@@ -2,6 +2,8 @@
 
 The prototype compares CPU and CUDA grid searches for RBF C-SVC. Both paths share the LIBSVM solver, fold assignments, scoring and precomputed row layout. [Phase 3](results/phase-03/README.md) adds optional fold-specific scaling and exports ordinary LIBSVM RBF models.
 
+[Phase 5 five-way study and reproduction guide](phase-05.md) · [Measured results and paired release test](results/phase-05/README.md)
+
 ## Build
 
 Use a 64-bit C and C++17 toolchain, CMake 3.24+, OpenBLAS with CBLAS headers, OpenMP and Python 3 for fixtures and tests. The default build also requires a CUDA toolkit with cuBLAS. CMake downloads and verifies [LIBSVM v337](https://github.com/cjlin1/libsvm/tree/v337). To use an already verified copy, pass `-DFETCHCONTENT_SOURCE_DIR_LIBSVM=/absolute/path/to/libsvm-337`. The original v1.2 sources and binaries are independent of this build.

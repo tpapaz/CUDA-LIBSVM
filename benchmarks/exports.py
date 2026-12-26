@@ -13,7 +13,7 @@ def checksum(path):
     return digest.hexdigest()
 
 
-def upstream_predictions(tools, directory, name):
+def upstream_predictions(tools, directory, name, prefix=()):
     model = directory / "classifier.model"
     test = Path(name + ".held")
     ranges = directory / "classifier.range"
@@ -21,10 +21,10 @@ def upstream_predictions(tools, directory, name):
         if name == "automatic":
             scaled = Path(tmp) / "scaled"
             with scaled.open("wb") as out:
-                subprocess.run([tools / "svm-scale", "-r", ranges, test], stdout=out, check=True)
+                subprocess.run([*prefix, tools / "svm-scale", "-r", ranges, test], stdout=out, check=True)
             test = scaled
         elif ranges.exists():
             raise ValueError("unexpected scaler for prepared features")
         predictions = Path(tmp) / "predictions"
-        subprocess.run([tools / "svm-predict", "-q", test, model, predictions], check=True)
+        subprocess.run([*prefix, tools / "svm-predict", "-q", test, model, predictions], check=True)
         return predictions.read_text().split()

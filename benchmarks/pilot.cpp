@@ -66,7 +66,8 @@ void search(const std::string& base, const std::string& mode, bool parallel, boo
             bool scale, const fs::path& output, Refit refit) {
     Settings settings;
     settings.minmax = scale;
-    const int tasks = int(settings.costs.size()) * (scale ? 1 : settings.folds);
+    const int tasks = int(settings.costs.size()) * (scale ? 1 : settings.folds)
+                    * (mode == "reference" ? int(settings.gammas.size()) : 1);
     const int workers = parallel ? std::min(tasks, omp_get_max_threads()) : 1;
     const bool reference = mode == "reference", gpu = mode == "cuda";
     const auto factory = reference ? nullptr : make_backend(gpu);
@@ -152,8 +153,7 @@ int main(int argc, char** argv) try {
     }
     if (argc < 3 || (mode != "cpu" && mode != "cpu-repeat" && mode != "reference" && mode != "cuda")
         || (argc > 3 && std::string(argv[2]) == "--check")
-        || ((twice || parallel) && mode != "cpu" && mode != "cuda")
-        || (mode == "cpu-repeat" && argc > 3))
+        || (twice && mode != "cpu" && mode != "cuda"))
         throw std::runtime_error("usage: pilot reference|cpu|cpu-repeat|cuda DATA_PREFIX|--check [--twice] [--parallel] [--verify] [--minmax] [--export NEW_DIR] [--refit serial|omp|kernel]");
     if (requested_refit && (output.empty() || mode == "reference"))
         throw std::runtime_error("--refit requires cpu or cuda with --export");
