@@ -1,5 +1,10 @@
 CUDA: GPU-accelerated LIBSVM
 ====
+
+**v2 research branch** · [Build and run the Phase 1–2 prototype](benchmarks/README.md) · [Pilot results and review](benchmarks/results/pilot-01/README.md)
+
+The original v1.2 documentation follows. The v2 pilot builds separately with CMake and unmodified LIBSVM 3.37.
+
 **LIBSVM Accelerated with GPU using the CUDA Framework**
 
 GPU-accelerated LIBSVM is a modification of the [original LIBSVM](http://www.csie.ntu.edu.tw/~cjlin/libsvm/) that exploits the CUDA framework to significantly reduce processing time while producing identical results. The functionality and interface of LIBSVM remains the same. The modifications were done in the kernel computation, that is now performed using the GPU.
