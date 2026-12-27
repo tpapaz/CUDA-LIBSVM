@@ -1,6 +1,8 @@
 # CUDA-LIBSVM v2 in six figures
 
-How much time can we save while making the same predictions? We used [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), a collection of handwritten 4s and 9s. Each row describes one digit with 5,000 numbers. All tests used one RTX A6000 and eight Intel Core i9-14900K cores.
+In the [original video experiments](../README.md#why-we-rebuilt-it), a row of numbers described a video shot. Here it describes a handwritten 4 or 9. We used the public [Gisette dataset](https://archive.ics.uci.edu/dataset/170/gisette) so you can repeat the comparison with the same 5,000 measurements per digit.
+
+These figures separate two questions. How much work can we avoid by reusing distances? Once both versions do that, how much faster is the GPU? We also checked that the saved models agreed on digits they had never seen. All tests used one RTX A6000 and eight Intel Core i9-14900K cores.
 
 The plots compare two ways to prepare the numbers. **Prepared** means we divided every value by 1,000. **Automatic** means the program learned a scale for each feature using only the training rows in each fold. Every search tested nine settings on five saved folds.
 

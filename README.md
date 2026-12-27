@@ -6,13 +6,17 @@ CUDA-LIBSVM tunes and trains a support vector machine (SVM) in one command. Give
 
 ## Why we rebuilt it
 
-Our 2011 research explored how a GPU could speed up LIBSVM. In one video experiment, we described each shot with 6,000 numbers. The GPU sped up comparisons between shots during tuning, while the CPU trained the classifiers.
+In our [2011 study](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), we trained 20 classifiers to search 50 hours of video. One looked for buses. Another identified nighttime scenes. A single shot could have 6,000 measurements, and the largest searches compared thousands of shots over and over.
 
-The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) launched **110 separate runs** with CUDA 5.5. Each recalculated distances between the same examples. With `--preset original`, v2 tries those 110 settings in one process and computes distances **once** when the input values stay fixed.
+NVIDIA had introduced [CUDA](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/introduction.html) just a few years earlier, in 2006. It let us use a graphics card with 512 MB of memory to run many of those comparisons at once. LIBSVM still trained the classifiers on the CPU.
+
+Today, GPU acceleration is common in machine learning. Libraries such as [cuML](https://docs.nvidia.com/cuml/latest/api/generated/cuml.svm.SVC/) can train SVMs directly on the GPU. Revisiting our code raised a different question. **Why recalculate the distance between two shots every time we try a new setting?**
+
+The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) launched 110 separate runs. Each recalculated the distances between shots. With `--preset original`, v2 tries all 110 settings in one process. As long as the input values stay fixed, it calculates those distances **once**.
 
 ## When to use it
 
-Use v2 when you have many measurements per example, need to try several settings and want LIBSVM-compatible predictions. The command line and C++ library work without Python.
+That reuse helps most when each example has many measurements and you need to try several settings. For example, a pretrained image model can give you a row of numbers for each photo. You can tune an SVM on those rows from the command line or C++ and use LIBSVM for prediction without Python.
 
 | Your goal | Where to start |
 | --- | --- |
@@ -24,7 +28,7 @@ If you’re [choosing a classifier](docs/training.md#choosing-a-classifier), com
 
 ## How training works
 
-The radial basis function (RBF) kernel gives nearby examples higher similarity scores. Two settings matter here.
+Two photos can stay the same distance apart while the model changes how similar it considers them. The radial basis function (RBF) kernel turns distances into similarity scores. The trainer tries different values for two settings.
 
 - `gamma` controls how quickly similarity falls with distance.
 - `C` controls how strongly the model penalizes training errors.
@@ -35,7 +39,7 @@ The GPU calculates similarities for each `gamma`. LIBSVM 3.37 on the CPU reuses 
 
 ## Train and predict
 
-Use 64-bit Windows or Linux with CUDA 13.5.1 or 12.9. After setup, run this example from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
+The included example uses just 12 rows, so you can follow the whole search and check the saved model. Use 64-bit Windows or Linux with CUDA 13.5.1 or 12.9. After setup, run these commands from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
 
 ```sh
 cuda-libsvm --version
@@ -48,7 +52,9 @@ Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `
 
 ## Where CUDA helps
 
-We trained models to tell handwritten **4s from 9s** on [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), with 5,000 features per digit. We measured the time from reading the file to saving the model. Both versions reused calculations and ran the same solver on eight Intel Core i9-14900K cores. CUDA 13.5.1 also used an RTX A6000.
+For a larger test, we chose a public dataset with thousands of measurements per example, much like the original video shots. On [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), the task is to tell handwritten **4s from 9s** using 5,000 measurements per digit.
+
+How much time does CUDA save once the CPU also reuses distances? We timed both versions from reading the file to saving the model. They ran the same LIBSVM solver on eight Intel Core i9-14900K cores. The CUDA 13.5.1 build also used an RTX A6000.
 
 | Training data | Optimized CPU median | CUDA median | Median paired speedup | Correct on unseen digits |
 | --- | ---: | ---: | ---: | ---: |
