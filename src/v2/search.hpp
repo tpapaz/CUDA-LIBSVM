@@ -2,8 +2,12 @@
 
 #include "cuda_libsvm.hpp"
 #include "scaling.hpp"
+#include <functional>
 
 namespace cuda_libsvm::detail {
+
+// Returns the first CUDA call's duration, already included in the input stage.
+double read_with_cuda(std::function<void()> read);
 
 using Factory = std::unique_ptr<Backend> (*)(Shape, const double*, Times&);
 struct Solver {

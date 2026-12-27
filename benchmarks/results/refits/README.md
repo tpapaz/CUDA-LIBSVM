@@ -2,7 +2,7 @@
 
 26 December 2026 · [Reproduce the study](../../README.md#compare-final-training-strategies) · [Raw timings and hashes](timings.csv) · [Original Phase 3 run](../phase-03/README.md)
 
-**Review before Phase 4.** B gave the shortest time to a saved model on both backends. With automatic scaling the CUDA advantage reached 1.49× in all three pairs. On prepared data the CPU won all three pairs. Both experimental paths remain opt-in.
+**The precomputed kernel (B) gave the shortest time to a saved model on both backends.** With automatic scaling the CUDA advantage reached 1.49× in all three pairs. On prepared data the CPU won all three pairs. The [training library](../../../docs/training.md) now uses B.
 
 ![Measured file-to-model times for both Gisette workloads](refits.png)
 
@@ -21,7 +21,7 @@ Times are in seconds. A and B show medians of three runs. Speedup is the median 
 
 With automatic scaling, B cut the median CUDA time by 13.65 s relative to A. This includes 0.728 s to build the full kernel and 0.091 s for the solve and support-vector remapping. The CPU path spent 1.605 s and 0.093 s respectively. On prepared data, B avoided another kernel build on both backends. CUDA initialization took 0.654 s within the 1.773 s total, which helps explain why CPU finished first.
 
-The 1.20× target remains open. The automatic workload cleared that ratio in this pilot. The prepared workload fell short. Formal evaluation requires 12 pairs and at least 11 CUDA wins on each workload.
+Only the automatic workload cleared 1.20× in this pilot. The [release evaluation](../release/README.md) used 12 pairs and required at least 11 CUDA wins on each workload.
 
 ## Compatibility checks
 

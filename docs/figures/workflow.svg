@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="792pt" height="406.8pt" viewBox="0 0 792 406.8" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <title>From training rows to a LIBSVM model</title>
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:title>From training rows to a LIBSVM model</dc:title>
+    <dc:format>image/svg+xml</dc:format>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 406.8
+L 792 406.8
+L 792 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 31.68 207.468
+L 194.04 207.468
+L 194.04 104.9544
+L 31.68 104.9544
+z
+" clip-path="url(#p9c92715618)" style="fill: #edf3fb"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 31.68 339.2712
+L 194.04 339.2712
+L 194.04 236.7576
+L 31.68 236.7576
+z
+" clip-path="url(#p9c92715618)" style="fill: #e5f5f0"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 220.176 339.2712
+L 382.536 339.2712
+L 382.536 236.7576
+L 220.176 236.7576
+z
+" clip-path="url(#p9c92715618)" style="fill: #e5f5f0"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 408.672 339.2712
+L 571.032 339.2712
+L 571.032 236.7576
+L 408.672 236.7576
+z
+" clip-path="url(#p9c92715618)" style="fill: #e5f5f0"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 408.672 207.468
+L 571.032 207.468
+L 571.032 104.9544
+L 408.672 104.9544
+z
+" clip-path="url(#p9c92715618)" style="fill: #edf3fb"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 597.168 207.468
+L 759.528 207.468
+L 759.528 104.9544
+L 597.168 104.9544
+z
+" clip-path="url(#p9c92715618)" style="fill: #edf3fb"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 597.168 339.2712
+L 759.528 339.2712
+L 759.528 236.7576
+L 597.168 236.7576
+z
+" clip-path="url(#p9c92715618)" style="fill: #eff2f4"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 300.96 156.584878
+Q 300.96 194.858082 300.96 231.510137
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 303.56 226.310137
+L 300.96 231.510137
+L 298.36 226.310137
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 196.040399 288.0144
+Q 207.107951 288.0144 216.554354 288.0144
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 211.354354 285.4144
+L 216.554354 288.0144
+L 211.354354 290.6144
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 384.536399 288.0144
+Q 395.603951 288.0144 405.050354 288.0144
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 399.850354 285.4144
+L 405.050354 288.0144
+L 399.850354 290.6144
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 490.248 234.758957
+Q 490.248 222.114569 490.248 211.09133
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 487.648 216.29133
+L 490.248 211.09133
+L 492.848 216.29133
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 573.032399 156.2112
+Q 584.099951 156.2112 593.546354 156.2112
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 588.346354 153.6112
+L 593.546354 156.2112
+L 588.346354 158.8112
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 677.952 209.466743
+Q 677.952 221.70504 677.952 232.322189
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+    <path d="M 680.552 227.122189
+L 677.952 232.322189
+L 675.352 227.122189
+z
+" clip-path="url(#p9c92715618)" style="fill: #455f70; stroke: #455f70; stroke-width: 1.45; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 31.68 104.9544
+L 194.04 104.9544
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #345f9a; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 31.68 236.7576
+L 194.04 236.7576
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #007869; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 220.176 236.7576
+L 382.536 236.7576
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #007869; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 408.672 236.7576
+L 571.032 236.7576
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #007869; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 408.672 104.9544
+L 571.032 104.9544
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #345f9a; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_6">
+    <path d="M 597.168 104.9544
+L 759.528 104.9544
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #345f9a; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_7">
+    <path d="M 597.168 236.7576
+L 759.528 236.7576
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_8">
+    <path d="M 194.04 156.2112
+L 300.96 156.2112
+" clip-path="url(#p9c92715618)" style="fill: none; stroke: #455f70; stroke-width: 1.45; stroke-linecap: square"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #345f9a" x="42.768" y="127.3284" transform="rotate(-0 42.768 127.3284)">CPU   /   INPUT</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="42.768" y="148.8888" transform="rotate(-0 42.768 148.8888)">Read the data</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(42.768 173.166038)">Assign folds and fit</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(42.768 185.5796)">optional scale ranges.</text>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #007869" x="42.768" y="259.1316" transform="rotate(-0 42.768 259.1316)">CUDA   /   STARTUP</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="42.768" y="280.692" transform="rotate(-0 42.768 280.692)">Initialize CUDA</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(42.768 304.969238)">Use the caller’s device</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(42.768 317.3828)">while the reader runs.</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #007869" x="231.264" y="259.1316" transform="rotate(-0 231.264 259.1316)">GPU   /   DISTANCES</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="231.264" y="280.692" transform="rotate(-0 231.264 280.692)">Compute once</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(231.264 304.969238)">Keep squared distances</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(231.264 317.3828)">on the device.</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #007869" x="419.76" y="259.1316" transform="rotate(-0 419.76 259.1316)">GPU   /   RBF</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="419.76" y="280.692" transform="rotate(-0 419.76 280.692)">Vary gamma</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(419.76 304.969238)">Build kernel rows and</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(419.76 317.3828)">transfer them in blocks.</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #345f9a" x="419.76" y="127.3284" transform="rotate(-0 419.76 127.3284)">CPU   /   SEARCH</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="419.76" y="148.8888" transform="rotate(-0 419.76 148.8888)">Compare costs</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(419.76 173.166038)">Reuse the kernel for</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(419.76 185.5796)">each value of C.</text>
+   </g>
+   <g id="text_16">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #345f9a" x="608.256" y="127.3284" transform="rotate(-0 608.256 127.3284)">CPU   /   TRAINING</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="608.256" y="148.8888" transform="rotate(-0 608.256 148.8888)">Refit the winner</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(608.256 173.166038)">Use all training rows</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(608.256 185.5796)">and the selected C, γ.</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 9.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #455f70" x="608.256" y="259.1316" transform="rotate(-0 608.256 259.1316)">OUTPUT</text>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="608.256" y="280.692" transform="rotate(-0 608.256 280.692)">Save the model</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(608.256 304.969238)">Write scores, folds and</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #122e42" transform="translate(608.256 317.3828)">an optional range file.</text>
+   </g>
+   <g id="text_22">
+    <text style="font-weight: 700; font-size: 10.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #455f70" x="250.272" y="143.6004" transform="rotate(-0 250.272 143.6004)">Upload</text>
+   </g>
+  </g>
+  <g id="line2d_9">
+   <path d="M 31.68 355.95
+L 760.32 355.95
+" style="fill: none; stroke: #dbe6ea; stroke-linecap: square"/>
+  </g>
+  <g id="text_23">
+   <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #007869" x="31.68" y="30.51" transform="rotate(-0 31.68 30.51)">CUDA-LIBSVM    /    01</text>
+  </g>
+  <g id="text_24">
+   <text style="font-weight: 700; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #455f70" x="760.32" y="30.51" transform="rotate(-0 760.32 30.51)">RBF C-SVC</text>
+  </g>
+  <g id="text_25">
+   <text style="font-weight: 700; font-size: 19px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #122e42" x="31.68" y="74.0376" transform="rotate(-0 31.68 74.0376)">From training rows to a LIBSVM model</text>
+  </g>
+  <g id="text_26">
+   <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #455f70" x="31.68" y="384.8328" transform="rotate(-0 31.68 384.8328)">Prepared data uses one distance matrix. Automatic scaling uses one per fold and a fresh one for refitting.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p9c92715618">
+   <rect x="0" y="0" width="792" height="406.8"/>
+  </clipPath>
+ </defs>
+</svg>

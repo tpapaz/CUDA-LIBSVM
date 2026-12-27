@@ -5,10 +5,28 @@
 
 #ifdef CPU_TEST_ONLY
 std::unique_ptr<Backend> cpu_backend(Shape, const double*);
+#else
+#include <cuda_runtime_api.h>
+#include <future>
 #endif
 
 namespace cuda_libsvm {
 namespace fs = std::filesystem;
+
+#ifndef CPU_TEST_ONLY
+double detail::read_with_cuda(std::function<void()> read) {
+    // Keep the caller's device and context. Only the CPU reader runs off-thread.
+    auto reading = std::async(std::launch::async, std::move(read));
+    auto start = Clock::now();
+    size_t available, total;
+    auto status = cudaMemGetInfo(&available, &total);
+    double seconds = elapsed(start);
+    reading.get(); // Preserve input diagnostics even if CUDA also failed.
+    if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
+    // The backend checks current capacity again once the shape is known.
+    return seconds;
+}
+#endif
 
 Settings Settings::original_grid() {
     Settings settings;
@@ -83,14 +101,16 @@ Result train(const std::string& dataset, const Settings& settings) {
     static const bool quiet = [] { svm_set_print_string_function([](const char*) {}); return true; }();
     (void)quiet;
     detail::Search search;
+    auto read = [&](bool gpu) {
+        search.data.read(dataset, false, gpu, workers, settings.minmax, true, settings.folds, settings.seed);
+    };
 #ifdef CPU_TEST_ONLY
-    constexpr bool gpu = false;
+    read(false);
     auto factory = [](Shape s, const double* x, Times&) { return cpu_backend(s, x); };
 #else
-    constexpr bool gpu = true;
+    detail::read_with_cuda([&] { read(true); });
     auto factory = cuda_backend;
 #endif
-    search.data.read(dataset, false, gpu, workers, settings.minmax, true, settings.folds, settings.seed);
     search.run(settings, factory, workers);
     search.prepare(settings, factory);
     auto fitted = search.fit(true);

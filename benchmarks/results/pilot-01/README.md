@@ -1,8 +1,8 @@
-# Phase 1–2 review · pilot-01
+# Phases 1–2 · Initial kernel reuse pilot
 
-26 December 2026 · branch `v2` · base revision `e567d31391d51742e1d6fe6cadffa4f9557bd518` plus the uncommitted pilot sources. [Reproduction steps](../../README.md) · [Timings in seconds](timings.csv) · [Candidate scores](scores.csv) · [Reference predictions](heldout.csv)
+26 December 2026 · branch `v2` · pilot based on `e567d31391d51742e1d6fe6cadffa4f9557bd518`. [Reproduction steps](../../README.md) · [Timings in seconds](timings.csv) · [Candidate scores](scores.csv) · [Reference predictions](heldout.csv)
 
-**Pause before Phase 3.** Reuse delivered the largest observed improvement on Gisette. CUDA consistently shortened its search, but the median paired speedup was below 1.20×. The smaller problem ran faster on CPU. The release test is still outstanding.
+**Reuse delivered the largest observed improvement on Gisette.** CUDA consistently shortened its search, but the median paired speedup was below 1.20×. The smaller problem ran faster on CPU.
 
 ## Search results
 
@@ -52,8 +52,6 @@ Stage medians exclude some shared allocations and loop overhead and need not sum
 | check.folds | `3b6dfa03a735838836b26d78e7242e249aa05b3e26bf88409afc39b1471344c8` |
 | gisette.folds | `c04dd61e36c73c3bf4476c5ea4b5b879668b5a5bd563ec679c9fca65155f3f78` |
 
-## Decisions for the next review
+## Follow-up measurements
 
-1. Measure repeated searches in one process alongside fresh starts to isolate initialization. Keep startup in the standalone release measurement and test sensitivity to CPU thread count.
-2. Keep the agreed release requirement of at least 1.20× median end-to-end speedup and 11/12 CUDA wins on each primary workload, with held-out quality and model compatibility checks. A full input-to-model comparison requires later phases.
-3. Retain the broader benchmark plan covering MNIST, synthetic scalability and image embeddings, and the five-way study on one Linux machine. Investigate a GPU solver as a separate future research direction. No Phase 3 or GPU solver work has started.
+The [second pilot](../pilot-02/README.md) varied the thread budget and repeated each search within one process. The [release study](../release/README.md) included startup, final training and model export and checked held-out predictions.

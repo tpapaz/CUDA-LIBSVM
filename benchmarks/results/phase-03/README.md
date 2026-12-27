@@ -2,7 +2,7 @@
 
 26 December 2026 · [Reproduce the runs](../../README.md#train-and-export-a-model) · [Timings and file hashes](timings.csv) · [All grid scores](scores.csv) · [Held-out labels](heldout.csv)
 
-**Ready for review before Phase 4.** Both search backends selected C = 8 and gamma = 2⁻¹¹ on both primary workloads. CPU and CUDA produced identical candidate scores, validation labels, saved models and held-out predictions within each workload. The two automatic range files were also byte-identical.
+**Both search backends selected C = 8 and gamma = 2⁻¹¹** on both primary workloads. CPU and CUDA produced identical candidate scores, validation labels, saved models and held-out predictions within each workload. The two automatic range files were also byte-identical.
 
 ## Time to a usable model
 
@@ -17,9 +17,9 @@ Seconds for one fresh process per configuration, with a 16-thread budget for bot
 
 With prepared features, CUDA took 0.21 s longer overall. With automatic scaling, CUDA saved 3.46 s during search and 3.63 s overall. The speedup fell from **1.542× in search to 1.060× overall** because the final CPU fit occupied 87% of the CUDA run. Both backends use the same serial upstream LIBSVM fit on ordinary features.
 
-The release target remains open for both workloads. It requires a median end-to-end ratio of at least 1.20× and 11 CUDA wins in 12 pairs per workload, with held-out accuracy and prediction checks. A single pair per workload cannot establish repeatability.
+A single pair per workload cannot establish repeatability. The [release study](../release/README.md) measured 12 pairs per workload, with held-out accuracy and prediction checks.
 
-**Decision for review.** On this automatic run, even reducing the entire CUDA search to zero would leave 54.33 s for the other stages. Against the 64.34 s CPU baseline that would give 1.18×. Investigate final fitting on both backends under equal thread budgets before investing further in search speed alone.
+**Final fitting limited speedup.** On this automatic run, even reducing the entire CUDA search to zero would leave 54.33 s for the other stages. Against the 64.34 s CPU baseline that would give 1.18×. The [refit comparison](../refits/README.md) investigated final fitting on both backends under equal thread budgets.
 
 ## Validation
 

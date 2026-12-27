@@ -22,10 +22,10 @@ def labels(path):
         return [row.split(maxsplit=1)[0] for row in stream]
 
 
-def check_api(name, best, hashes, prefix):
+def check_api(name, best, hashes, prefix, tools=TOOLS):
     with TemporaryDirectory() as tmp:
         output = Path(tmp) / "check.model"
-        result = subprocess.check_output([*prefix, TOOLS / "check_export", name, *best[:2], output],
+        result = subprocess.check_output([*prefix, tools / "check_export", name, *best[:2], output],
                                          text=True)
         ranges = Path(str(output) + ".range")
         if (checksum(output), checksum(ranges) if ranges.exists() else "") != hashes:

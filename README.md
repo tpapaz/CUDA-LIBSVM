@@ -1,126 +1,49 @@
 # CUDA-LIBSVM v2
 
-Tune RBF classifiers with CUDA and export a standard LIBSVM model. The GPU computes distances and kernels. LIBSVM solves the training problems on the CPU. The installed command and C++17 library require a supported CUDA GPU. This research branch is under evaluation.
+Tune an RBF classifier and save a standard LIBSVM model. CUDA computes pairwise distances and kernels, then LIBSVM 3.37 fits the classifiers on the CPU. The search reuses work across costs and gamma values, which helps most on dense, high-dimensional datasets.
 
-**[Build and use the CLI and C++ library](docs/training.md)** · [Working example](examples/train.cpp) · [Phase 4 verification](docs/phase-04.md)
+**2.0.0-rc.1 is under review.** Training requires a 64-bit system and an NVIDIA GPU with enough memory for a double-precision distance matrix. Use CUDA 13.5.1 with cuBLAS and a compatible driver. Both 13.5.1 and 12.9 passed the Windows and Linux test suites. Prediction with the upstream tools runs on CPU.
 
-**[Phase 5 benchmark results](benchmarks/results/phase-05/README.md)** · [Reproduce the study](benchmarks/phase-05.md) · [CUDA startup experiments](benchmarks/results/startup/README.md)
+[Build and CLI reference](docs/training.md) · [C++ example](examples/train.cpp) · [Six figures](docs/figures.md) · [Benchmark results](benchmarks/results/release/README.md) · [Release guide](docs/release.md)
 
-CUDA 11.7 lost all 12 paired trials on 4,000 prepared Gisette rows. In a follow-up benchmark, CUDA 12.9 with initialization during input reading won all 12 on both workloads. The overlap option is experimental and available only in the benchmark tool. The release remains on hold for review.
+## Train and predict
 
-From the repository root with the installed command and upstream LIBSVM tools on your path, use a fresh output name.
+From the repository root or an extracted binary package, put the directory containing `cuda-libsvm`, `svm-scale` and `svm-predict` on your path. Use a fresh model name. On Windows, run the commands in PowerShell 7.4 or newer for native redirection.
 
 ```sh
-cuda-libsvm train examples/train.svm --folds 5 --seed 42 --scale minmax --output digits.model
+cuda-libsvm --version
+cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output digits.model
 svm-scale -r digits.model.range examples/test.svm > scaled.svm
 svm-predict scaled.svm digits.model predictions.txt
 ```
 
-Omit `--scale minmax` for prepared features and pass test data in the same units directly to `svm-predict`. The report includes all candidates in `digits.model.scores.csv` and row assignments in `digits.model.folds`.
+The example selects C = 0.5 and gamma = 2⁻¹⁵, scores 8/12 in cross-validation and predicts `1` and `-1` on the two test rows. It illustrates the interface. For preprocessed inputs, omit `--scale minmax` and pass the test rows in those same units directly to `svm-predict`.
 
-**v2 research branch** · [Build and run the prototype](benchmarks/README.md) · [First pilot](benchmarks/results/pilot-01/README.md) · [CUDA startup, dataset size and CPU threads](benchmarks/results/pilot-02/README.md) · [Parallel LIBSVM fits](benchmarks/results/pilot-03/README.md)
+The model is an ordinary RBF C-SVC model. Keep its `.range` file for scaled predictions. The `.scores.csv` and `.folds` files record the grid and assignments. See the [options and file formats](docs/training.md#train-and-predict), [capacity checks](docs/training.md#capacity-and-errors) and [troubleshooting](docs/training.md#troubleshooting).
 
-**Phase 3** · [Train and export a model](benchmarks/README.md#train-and-export-a-model) · [Scaling and prediction checks](benchmarks/results/phase-03/README.md) · [Final training strategies](benchmarks/results/refits/README.md) · [CPU and CUDA crossover study](benchmarks/results/crossover/README.md)
+## How training works
 
-## Historical v1.2 documentation
+![CPU reads training rows while CUDA initializes. The GPU computes distances and RBF kernels. CPU solvers compare costs and refit the winner before model export.](docs/figures/workflow.svg)
 
-The original v1.2 documentation follows. Version 2 builds separately with CMake and unmodified LIBSVM 3.37.
+Prepared inputs share one distance matrix across the grid. With automatic scaling the program learns ranges using each fold’s training rows, reuses distances within that fold and fits a new scaler on all training data for the final model. For [repeated jobs](docs/training.md#repeated-training), call `cuda_libsvm::train` in the same process to reuse the CUDA context.
 
-**LIBSVM Accelerated with GPU using the CUDA Framework**
+## Where CUDA helps
 
-GPU-accelerated LIBSVM is a modification of the [original LIBSVM](http://www.csie.ntu.edu.tw/~cjlin/libsvm/) that exploits the CUDA framework to significantly reduce processing time while producing identical results. The functionality and interface of LIBSVM remains the same. The modifications were done in the kernel computation, that is now performed using the GPU.
+On Gisette with 5,000 features, one RTX A6000 and eight Intel Core i9-14900K cores, CUDA 13.5.1 won all 12 fresh-process pairs per workload. Each trial timed training input through final model export. The CPU used the same kernel reuse, solver, folds and thread budget.
 
-Watch a [short video](http://www.youtube.com/watch?v=Fl99tQQd55U) on the capabilities of the GPU-accelerated LIBSVM package
+| Workload | CPU median | CUDA median | Median paired speedup | Held-out correct |
+| --- | ---: | ---: | ---: | ---: |
+| 4,000 prepared rows | 1.464 s | 1.110 s | **1.32×** | 977 / 1,000 |
+| 6,000 rows with automatic scaling | 13.360 s | 8.170 s | **1.64×** | 981 / 1,000 |
 
-###CHANGELOG
-	
-V1.2 
-	
-	Updated to LIBSVM version 3.17
-	Updated to CUDA SDK v5.5
-	Using CUBLAS_V2 which is compatible with the CUDA SDK v4.0 and up.
+On 1,000 prepared rows in a separate [size study](docs/figures.md#2-runtime-by-training-size), the CPU won all three fresh runs. Startup, feature count and solver time affect the result. The host kernel and GPU distance matrix grow quadratically with training rows. The implementation uses dense storage even for sparse text.
 
-### FEATURES
+![Time to save a model at four training sizes. On prepared data the CPU leads at 1,000 rows and CUDA at the three larger sizes.](docs/figures/runtime.svg)
 
-Mode Supported
+[Paired results and ranges](benchmarks/results/release/README.md) · [Five-way comparison](benchmarks/results/phase-05/README.md) · [Linux protocol](benchmarks/phase-05.md) · [Rebuild the figures](docs/figures.md#reproduction)
 
-    C-SVC classification with RBF kernel
+## Research and history
 
-Functionality / User interface
+Please cite [A. Athanasopoulos, A. Dimou, V. Mezaris and I. Kompatsiaris, *GPU Acceleration for Support Vector Machines*](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), WIAMIS 2011, Delft, and identify the software version used. [Citation metadata](CITATION.cff) · [Changelog](CHANGELOG.md) · [Software and data notices](NOTICE.md)
 
-    Same as LIBSVM
-
-### PREREQUISITES
-
-    LIBSVM prerequisites
-    NVIDIA Graphics card with CUDA support
-    Latest NVIDIA drivers for GPU
-	
-### PERFORMANCE COMPARISON
-
-To showcase the performance gain using the GPU-accelerated LIBSVM we present an example run.
-
-PC Setup
-
-    Quad core Intel Q6600 processor
-    3.5GB of DDR2 RAM
-    Windows-XP 32-bit OS
-
-Input Data
-
-    TRECVID 2007 Dataset for the detection of high level features in video shots
-    Training vectors with a dimension of 6000
-    20 different feature models with a variable number of input training vectors ranging from 36 up to 3772
-
-Classification parameters
-
-    c-svc
-    RBF kernel
-    Parameter optimization using the easy.py script provided by LIBSVM.
-    4 local workers
-![Diagram](http://mklab.iti.gr/files/GPULIBSVM-comparison.jpg)
-
-Discussion
-
-    GPU-accelerated LIBSVM gives a performance gain depending on the size of input data set. 
-    This gain is increasing dramatically with the size of the dataset.
-    Please take into consideration input data size limitations that can occur from the memory 
-    capacity of the graphics card that is used.    
-    
-### PUBLICATION
-
-A first document describing some of the work related to the GPU-Accelerated LIBSVM is the following; please cite it if you find this implementation useful in your work:
-
-A. Athanasopoulos, A. Dimou, V. Mezaris, I. Kompatsiaris, "GPU Acceleration for Support Vector Machines", Proc. 12th International Workshop on Image Analysis for Multimedia Interactive Services (WIAMIS 2011), Delft, The Netherlands, April 2011.
-
-### LICENSE
-
-THIS SOFTWARE IS PROVIDED BY THE AUTHOR "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-### FREQUENTLY ASKED QUESTIONS (FAQ)
-
-* Is there a GPU-accelerated LIBSVM version for Matlab?
-
-We are interested in porting our imlementation in Matlab but due to our workload, it is not in our immediate plans. Everybody is welcome to make the port and we can host the ported software.
-
-* Visual Studio will not let me build the provided project.
-
-The project has been built in both 32/64 bit mode. If you are working on 32 bits, you might need the x64 compiler for Visual Studio 2010 to build the project.
-
-* Building the project, I get linker error messages.
-
-Please go to the project properties and check the library settings. CUDA libraries have different names for x32 / x64. Make sure that the correct path and filenames are given.
-
-* I have built the project but the executables will not run (The application has failed to start because its side-by-side configuration is in
-correct.)
-
-Please update the VS2010 redistributables to the PC you are running your executable and install all the latest patches for visual studio.
-
-* My GPU-accelerated LIBSVM is running smoothly but i do not see any speed-up.
-
-GPU-accelerated LIBSVM is giving speed-ups mainly for big datasets. In the GPU-accelerated implementation some extra time is needed to load the data to the gpu memory. If the dataset is not big enough to give a significant performance gain, the gain is lost due to the gpu-memory -> cpu-memory, cpu-memory -> gpu-memory  transfer time. Please refer to the graph above to have a better understanding of the performance gain for different dataset sizes.
-Problems also seem to arise when the input dataset contains values with extreme differences (e.g. 107) if no scaling is performed. Such an example is the "breast-cancer" dataset provided in the official LIBSVM page.
-
-### ACKNOWLEDGEMENTS
-
-This work was supported by the EU FP7 projects GLOCAL (FP7-248984) and WeKnowIt (FP7-215453)
+Original v2 code and documentation use the [BSD 3-Clause License](LICENSE). The [v1.2 source, original instructions, acknowledgements and disclaimer](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) remain available for reproducing historical work. Version 2 builds independently.

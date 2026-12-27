@@ -19,7 +19,7 @@ RUNS = Path("runs")
 
 
 def smoke_data():
-    rows = (Path("binaries/linux/train_set")).read_text().splitlines()
+    rows = Path("train_set").read_text().splitlines()
     counts = {-1: 0, 1: 0}
     selected, held = {}, []
     for i, row in enumerate(rows):
@@ -33,7 +33,7 @@ def smoke_data():
     if len(held) != 20:
         raise ValueError("unexpected sample")
     prepare("train_set", "small", rows, selected)
-    Path("small.held").write_text("\n".join(held) + "\n")
+    Path("small.held").write_text("\n".join(held) + "\n", newline="\n")
 
 
 def schedule(small):
@@ -139,13 +139,18 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["check", "small", "full", "collect", "figures"])
+    parser.add_argument("mode", choices=["check", "small", "full", "collect", "figures", "gallery"])
+    parser.add_argument("--output", type=Path, default=HERE.parent / "build" / "figures",
+                        help="output directory for the six release figures")
     parser.add_argument("--results", type=Path, default=HERE / "results" / "phase-05",
                         help="offline CSV directory for figures")
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--prefix", nargs=argparse.REMAINDER, default=[])
     args = parser.parse_args()
-    if args.mode == "figures":
+    if args.mode == "gallery":
+        from figures import render
+        render(args.output)
+    elif args.mode == "figures":
         from study_report import report
         report(args.results)
     else:

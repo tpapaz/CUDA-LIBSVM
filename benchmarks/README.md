@@ -1,8 +1,25 @@
-# CUDA-LIBSVM v2 pilot
+# CUDA-LIBSVM v2 benchmarks
 
-The prototype compares CPU and CUDA grid searches for RBF C-SVC. Both paths share the LIBSVM solver, fold assignments, scoring and precomputed row layout. [Phase 3](results/phase-03/README.md) adds optional fold-specific scaling and exports ordinary LIBSVM RBF models.
+The benchmark driver compares CPU and CUDA grid searches for RBF C-SVC. Both paths share the LIBSVM solver, fold assignments, scoring and precomputed row layout. Start with the [release results](results/release/README.md) or [rebuild the figures offline](../docs/figures.md#reproduction).
 
-[Phase 5 five-way study and reproduction guide](phase-05.md) · [Measured results and paired release test](results/phase-05/README.md) · [CUDA startup and repeated training](results/startup/README.md)
+[First pilot](results/pilot-01/README.md) · [Five-way study](phase-05.md) · [Initial results](results/phase-05/README.md) · [Startup experiments](results/startup/README.md)
+
+## Release inputs
+
+The release and startup comparisons need only [UCI Gisette](https://archive.ics.uci.edu/dataset/170/gisette). Set `ROOT` to the checkout and run these commands inside a fresh directory under `build/` with Python 3.10+.
+
+```sh
+curl -fL https://archive.ics.uci.edu/static/public/170/gisette.zip -o gisette.zip
+python3 "$ROOT/benchmarks/prepare.py" --gisette gisette.zip --release
+```
+
+The script checks the download and writes `prepared` and `automatic` with matching `.svm`, `.folds` and `.held` files. The [release driver](results/release/README.md#reproduction) verifies all six [input checksums](results/phase-05/inputs.csv) before measuring.
+
+## Sample input
+
+Only the original pilots and the small five-way check use the [v1.2 training file](https://raw.githubusercontent.com/tpapaz/CUDA-LIBSVM/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/train_set). Save it as `build/train_set`. Run `sha256sum build/train_set` on Linux or `Get-FileHash build/train_set` in PowerShell. The download with LF line endings must have SHA-256 `9995231cfdc89c6911acbee067bfa7ff8f23eba4c786b3e916816677950b1ac7`.
+
+The [historical study manifest](results/phase-05/manifest.json) records the Windows checkout with CRLF line endings. Both files produce identical rows and fold assignments.
 
 ## Build
 
@@ -17,7 +34,7 @@ cmake --build build/linux -j2
 ctest --test-dir build/linux --output-on-failure
 ```
 
-Windows CPU check from PowerShell with MinGW-w64 and Ninja on PATH. Set `OPENBLAS_ROOT` to the directory containing the OpenBLAS include, lib and bin folders.
+For a Windows CPU check, use PowerShell with MinGW-w64 and Ninja on PATH. Set `OPENBLAS_ROOT` to the directory containing the OpenBLAS include, lib and bin folders. The last three commands use the [sample input](#sample-input).
 
 ```powershell
 $env:PATH = "$env:OPENBLAS_ROOT\bin;$env:PATH"
@@ -27,19 +44,19 @@ cmake -S . -B build/win -G Ninja -DENABLE_CUDA=OFF -DCMAKE_BUILD_TYPE=Release "-
 cmake --build build/win -j 3
 ctest --test-dir build/win --output-on-failure
 Set-Location build
-python ../benchmarks/prepare.py ../binaries/linux/train_set
+python ../benchmarks/prepare.py train_set
 ./win/pilot.exe reference sample
 ./win/pilot.exe cpu sample
 ```
 
 ## Reproduce the pilot on Linux
 
-Run on a GPU available for research. The following commands assume the same four performance cores as the pilot. Adapt affinity to the machine. The measurement script starts one executable at a time and requires a fresh results directory. On a shared machine, use `--prefix` after the output directory to specify a local launcher that checks availability and enforces limits.
+Download the [sample input](#sample-input) first. Run on a GPU available for research. The following commands assume the same four performance cores as the pilot. Adapt affinity to the machine. The measurement script starts one executable at a time and requires a fresh results directory. On a shared machine, use `--prefix` after the output directory to specify a local launcher that checks availability and enforces limits.
 
 ```sh
 cd build
 curl -fL https://archive.ics.uci.edu/static/public/170/gisette.zip -o gisette.zip
-python3 ../benchmarks/prepare.py ../binaries/linux/train_set --gisette gisette.zip
+python3 ../benchmarks/prepare.py train_set --gisette gisette.zip
 nice -n 12 taskset -c 0,2,4,6 python3 ../benchmarks/measure.py linux/pilot run-01
 ```
 
@@ -50,7 +67,7 @@ The [UCI Gisette](https://archive.ics.uci.edu/dataset/170/gisette) archive is ch
 From the same build directory, use the existing archive. The following commands assume a reserved machine. Use the local monitoring launcher via `--prefix` when sharing a GPU.
 
 ```sh
-python3 ../benchmarks/prepare.py ../binaries/linux/train_set --gisette gisette.zip --larger
+python3 ../benchmarks/prepare.py train_set --gisette gisette.zip --larger
 python3 ../benchmarks/measure.py linux/pilot run-02 --scaling
 python3 ../benchmarks/summarize_scaling.py run-02/timings.csv
 python3 ../benchmarks/summarize_scaling.py run-02/timings.csv --include-load
@@ -61,6 +78,8 @@ The larger datasets retain all original training fold assignments. The sample ex
 The runner rotates 4, 8 and 16 threads for both Gisette sizes. Both repository samples use eight threads. Each budget applies to OpenBLAS and OpenMP, with the same cap on the CPU and CUDA paths. LIBSVM fits run serially. The launcher can read `OMP_NUM_THREADS` to select an appropriate CPU mask. See the [run record](results/pilot-02/README.md) for the topology used.
 
 `pilot cpu gisette --twice` and `pilot cuda gisette --twice` each run two independent searches in a single process. The first includes startup. The second keeps the initialized process and CUDA runtime context, rebuilding the cuBLAS handle, buffers, distances, kernels and models. The runner compares all nine scores, the winner and work counts on every run. The summary reports paired ratios for the first search, the second search and their combined time. Input loading is optional and final model export is outside the measurement.
+
+Use `pilot cuda gisette --overlap-init` to run the same startup routine as the library and CLI. Omitting the flag reproduces the older sequential pilot. The [release test](results/release/README.md#reproduction) includes input reading and final export.
 
 ## Compare serial and parallel fits
 
@@ -85,7 +104,7 @@ For example, `linux/pilot cuda gisette6k --parallel --twice --verify` prints all
 From `build`, use the Linux test build and the same UCI archive as above. Run one command at a time on available hardware. The [Phase 3 measurements](results/phase-03/README.md) used a low-priority launcher with activity monitoring and CPU affinity on a shared machine. Apply your site's limits when reproducing them.
 
 ```sh
-python3 ../benchmarks/prepare.py ../binaries/linux/train_set --gisette gisette.zip --training
+python3 ../benchmarks/prepare.py --gisette gisette.zip --training
 export OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
 mkdir run-04
 linux/pilot cuda prepared --parallel --verify --export run-04/prepared-cuda > run-04/prepared-cuda.log
@@ -139,7 +158,7 @@ The [refit comparison](results/refits/README.md) uses one serial baseline and th
 The [crossover study](results/crossover/README.md) measures the default kernel refit in fresh and warmed processes. Run the following from `build` with the Linux test build and original UCI archive. Allow about 3 GB for datasets, logs and model files. On shared hardware use a local monitoring launcher via `--prefix` after the measurement arguments and apply resource limits to the report as well.
 
 ```sh
-python3 ../benchmarks/prepare.py ../binaries/linux/train_set --gisette gisette.zip --crossover
+python3 ../benchmarks/prepare.py --gisette gisette.zip --crossover
 python3 ../benchmarks/measure_crossover.py linux/pilot run-06
 python3 ../benchmarks/crossover_report.py linux run-06
 python3 ../benchmarks/plot_crossover.py run-06

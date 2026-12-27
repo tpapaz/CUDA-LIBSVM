@@ -2,10 +2,6 @@
 
 #include <cblas.h>
 #include <omp.h>
-#ifdef ENABLE_CUDA
-#include <cuda_runtime_api.h>
-#include <future>
-#endif
 #include <filesystem>
 #include <optional>
 #include <iomanip>
@@ -85,15 +81,7 @@ void search(const std::string& base, const std::string& mode, bool parallel, boo
     double first_call = 0.;
     if (overlap) {
 #ifdef ENABLE_CUDA
-        // Keep CUDA on the calling thread. The backend still checks capacity
-        // immediately before allocation, after the reader knows the shape.
-        auto reading = std::async(std::launch::async, read);
-        auto begin = Clock::now();
-        size_t available, total;
-        auto status = cudaMemGetInfo(&available, &total);
-        first_call = elapsed(begin);
-        reading.get();
-        if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
+        first_call = read_with_cuda(read);
 #else
         throw std::runtime_error("CUDA was disabled at build time");
 #endif

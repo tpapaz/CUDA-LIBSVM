@@ -7,12 +7,16 @@ from statistics import median
 
 from exports import checksum, upstream_predictions
 from measure_crossover import MODES, SIZES, THREADS, pairs
+from prepare import CURVE_SIZES
 
 parser = argparse.ArgumentParser()
 parser.add_argument("tools", type=Path)
 parser.add_argument("results", type=Path)
+parser.add_argument("--release", action="store_true", help="validate production startup and write curve.csv")
+parser.add_argument("--prefix", nargs=argparse.REMAINDER, default=[])
 args = parser.parse_args()
 results = args.results
+sizes = CURVE_SIZES if args.release else SIZES
 baseline, artifacts, samples = {}, {}, {}
 timings, scores, accuracy = [], [], []
 
@@ -24,10 +28,15 @@ def write(filename, columns, rows):
         writer.writerows(rows)
 
 
-for repeat, n, mode, backend in pairs():
+for repeat, n, mode, backend in pairs(sizes):
     path = results / f"{repeat}-{mode}-{n}-{backend}"
     with path.with_suffix(".log").open() as source:
         log = list(csv.reader(source))
+    if args.release and backend == "cuda":
+        for offset in (16, 0):
+            tag, duration = log.pop(offset)
+            if tag != "overlap" or not float(duration) > 0:
+                raise ValueError(f"{path}: missing concurrent CUDA start")
     if log.pop() != ["threads", str(THREADS), str(THREADS)] or len(log) != 30:
         raise ValueError(f"{path}: unexpected budget or incomplete pair")
     automatic = mode == "automatic"
@@ -63,7 +72,7 @@ for repeat, n, mode, backend in pairs():
 held = {}
 for (mode, n, model), dest in artifacts.items():
     truth = [line.split(maxsplit=1)[0] for line in Path(mode + ".held").read_text().splitlines()]
-    labels = upstream_predictions(args.tools, dest, mode)
+    labels = upstream_predictions(args.tools, dest, mode, args.prefix)
     if len(labels) != 1000 or len(truth) != 1000 or labels != held.setdefault((mode, n), labels):
         raise ValueError(f"{dest}: held-out label mismatch")
     correct = sum(a == b for a, b in zip(labels, truth))
@@ -72,12 +81,19 @@ for (mode, n, model), dest in artifacts.items():
 
 summary = []
 for mode in MODES:
-    for n in SIZES:
+    for n in sizes:
         for state in ("cold", "warm"):
             cpu, cuda = ([samples[mode, n, state, i, b] for i in range(1, 4)] for b in ("cpu", "cuda"))
             ratios = [a / b for a, b in zip(cpu, cuda)]
             summary.append([mode, n, state, median(cpu), median(cuda), median(ratios),
                             min(ratios), max(ratios), sum(x > 1 for x in ratios)])
+
+if args.release:
+    if len(artifacts) != len(MODES) * len(sizes):
+        raise ValueError("model hashes differ within a workload")
+    write("curve.csv", "dataset,n,round,backend,input_to_model",
+          ([mode, n, i, b, samples[mode, n, "cold", i, b]] for i, n, mode, b in pairs(sizes)))
+    raise SystemExit
 
 write("timings.csv", "dataset,round,state,threads,backend,n,d,load,init,upload,distance,rbf,download,pack,"
       "solver,search,extra_distances,extra_kernels,final_kernel_seconds,fit,save,input_to_model,"

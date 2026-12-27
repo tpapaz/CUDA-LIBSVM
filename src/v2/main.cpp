@@ -8,6 +8,9 @@
 
 namespace {
 constexpr auto usage =
+#ifdef CUDA_LIBSVM_VERSION
+    "cuda-libsvm --version\n"
+#endif
     "cuda-libsvm train INPUT --output MODEL [--folds 5] [--seed 42] [--scale minmax]\n"
     "                   [--c 0.5,2,8 --gamma 0.000030517578125,0.0001220703125,0.00048828125]\n"
     "                   [--preset original]\n"
@@ -40,6 +43,12 @@ std::vector<double> axis(const std::string& text) {
 } // namespace
 
 int main(int argc, char** argv) try {
+#ifdef CUDA_LIBSVM_VERSION
+    if (argc == 2 && std::string(argv[1]) == "--version") {
+        std::cout << "CUDA-LIBSVM " CUDA_LIBSVM_VERSION " (nvcc " CUDA_LIBSVM_NVCC ", LIBSVM 3.37)\n";
+        return 0;
+    }
+#endif
     if (argc == 2 && std::string(argv[1]) == "--help") {
         std::cout << usage;
         return 0;

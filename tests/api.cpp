@@ -18,6 +18,13 @@ int main(int argc, char** argv) try {
     check(first.ranges().size() == 2 && first.ranges()[0].minimum == -5);
     check(first.ranges()[1].maximum == 2 && first.scores().size() == 4);
     check(first.best().correct == 12 && first.best().c == 2 && first.best().gamma == .125);
+    // A failed reader must propagate its error and leave subsequent jobs usable.
+    try {
+        cuda_libsvm::train("", settings);
+        return 1;
+    } catch (const std::runtime_error& error) {
+        check(std::string(error.what()).find("cannot open input") == 0);
+    }
     settings.minmax = false;
     auto second = cuda_libsvm::train(argv[1], settings);
     check(first.fold_ids() == second.fold_ids() && second.ranges().empty());

@@ -14,8 +14,8 @@ def invoke(*args, fail=False, env=None):
     run = subprocess.run(args, text=True, capture_output=True, env=env)
     if fail:
         assert run.returncode != 0 and run.stderr and "model=" not in run.stdout, run
-    else:
-        assert run.returncode == 0, run
+        return run.stderr
+    assert run.returncode == 0, run
     return run.stdout
 
 
@@ -34,6 +34,11 @@ with tempfile.TemporaryDirectory() as work:
     test = example / "test.svm"
     result = root / "predictions"
     assert "--preset" in invoke(cli, "--help")
+    # Windows can treat an empty variable as unset. An invalid first ordinal hides every GPU.
+    hidden = {**os.environ, "CUDA_VISIBLE_DEVICES": "-1"}
+    if backend == "cuda":
+        version = invoke(cli, "--version", env=hidden)
+        assert version.startswith("CUDA-LIBSVM ") and "nvcc " in version and "LIBSVM 3.37" in version
     cmd = [*train, "--folds", "5", "--seed", "42", "--scale", "minmax", "--output", model]
     # Uneven fold sizes exercise aggregation by validation row.
     assert "correct=8/12" in invoke(*cmd)
@@ -67,8 +72,14 @@ with tempfile.TemporaryDirectory() as work:
                   ["--c", "1,1"], ["--c", "1,"], ["--gamma", "nan"], ["--gamma", "0"],
                   ["--preset", "original", "--c", "1"], ["--scale", "other"]):
         invoke(*train, "--output", bad, *flags, fail=True)
+    # Reader errors take precedence even when the first CUDA call also fails.
+    invalid = root / "invalid.svm"
+    read = [cli, "train", invalid, "--output", bad]
+    assert "cannot open input" in invoke(*read, fail=True, env=hidden)
+    invalid.write_text("1 2:1 1:0\n")
+    assert "increasing positive feature indices" in invoke(*read, fail=True, env=hidden)
     if backend == "cuda":
-        invoke(*train, "--output", bad, fail=True, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        invoke(*train, "--output", bad, fail=True, env=hidden)
     assert not list(root.glob("failed*"))
     (root / "failed.range").write_text("preserve")
     invoke(*train, "--output", bad, fail=True)

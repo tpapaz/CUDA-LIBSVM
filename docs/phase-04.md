@@ -2,7 +2,7 @@
 
 26 December 2026 · Base revision `ed1259b` plus the current v2 worktree · [Usage and API](training.md) · [Benchmark methods](../benchmarks/README.md)
 
-**Ready for review.** The installed command and C++17 API use the same search and precomputed final training implementation as the [crossover study](../benchmarks/results/crossover/README.md). The benchmark suite retains the CPU reference and alternative final fits. The installed CLI has no CPU fallback. The five-way study and release evaluation remain pending.
+**Phase 4 checkpoint.** The installed command and C++17 API use the same search and precomputed final training implementation as the [crossover study](../benchmarks/results/crossover/README.md). The benchmark suite retains the CPU reference and alternative final fits. The installed CLI has no CPU fallback. See the subsequent [five-way study](../benchmarks/results/phase-05/README.md), [release evaluation](../benchmarks/results/release/README.md) and [package verification](release.md).
 
 ## Verification
 
@@ -11,8 +11,8 @@
 | Linux CPU and CUDA, GCC 11.4, CUDA 11.7, SM 86 | Eight CTest cases passed, including the pilot, training, API and CLI tests on both backends. |
 | Linux production install | Built with `BUILD_PILOT=OFF` and `BUILD_TESTING=OFF`. An independent CMake project found and linked the installed static library. No OpenBLAS or Python runtime dependency. |
 | CLI and C++ example | Identical model, range, scores and fold assignments. Both held-out labels matched upstream prediction. |
-| Windows x64, MinGW-w64 GCC 16.2 | All four CPU tests passed from a clean source snapshot with `ENABLE_CUDA=OFF`. Native Windows CUDA verification remains pending. |
-| CPU continuous integration | [Workflow](../.github/workflows/cpu.yml) configured for pushes and pull requests. Hosted execution awaits a push. |
+| Windows x64, MinGW-w64 GCC 16.2 | All four CPU tests passed from a clean source snapshot with `ENABLE_CUDA=OFF`. Native Windows CUDA results are recorded in [Phase 6](release.md#review-record). |
+| CPU continuous integration | The [workflow](../.github/workflows/cpu.yml) checks the source package and runs CPU tests on pushes and pull requests. |
 
 The tests cover two sequential API calls, support-vector lifetime, prepared and scaled prediction, the 110-candidate preset, custom grids, stratification, selection ties, unavailable CUDA, invalid input and refusal to overwrite outputs. Builds used CMake 3.31.6 and LIBSVM 3.37.
 

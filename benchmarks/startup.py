@@ -13,13 +13,26 @@ from study_collect import TOOLS, check_api, write
 from study_report import read
 
 BASE = HERE / "results" / "phase-05"
-LEGACY = Path("legacy")
+BUILDS = {"11": Path("legacy"), "12": TOOLS, "13": Path("cuda13")}
 PASSES = ("cold", "warm")
 COLUMNS = ("dataset trial variant pass load first_call init upload distance rbf download pack "
            "solver search final_kernel fit save total ram_kib gpu_kib").split()
 
 
-def schedule():
+def paired(name, first, gpu):
+    # Share the CPU observation within a trial and balance the GPU order.
+    for i in range(12):
+        offset = (i // 2) % len(gpu)
+        order = ["cpu", *gpu[offset:], *gpu[:offset]]
+        for variant in (order if i % 2 == 0 else reversed(order)):
+            yield name, first + i, variant
+
+
+def schedule(release=False):
+    if release:
+        for name in PRIMARY:
+            yield from paired(name, 1, ["12-overlap", "13-overlap"])
+        return
     controls = ["11-lazy", "11-eager", "12-lazy", "12-eager", "11-overlap"]
     for i in range(3):
         for variant in controls[i:] + controls[:i]:
@@ -29,11 +42,7 @@ def schedule():
         gpu = ["12", "12-overlap"]
         if name == "prepared" and first == 1:
             gpu.append("11")
-        for i in range(12):
-            offset = (i // 2) % len(gpu)
-            order = ["cpu", *gpu[offset:], *gpu[:offset]]
-            for variant in (order if i % 2 == 0 else reversed(order)):
-                yield name, first + i, variant
+        yield from paired(name, first, gpu)
 
 
 def reference(name):
@@ -96,12 +105,12 @@ def measure(args):
             raise ValueError(f"input mismatch: {row['file']}")
     refs = {name: reference(name) for name in PRIMARY}
     timings = []
-    for name, trial, variant in schedule():
+    for name, trial, variant in schedule(args.release):
         run = args.results / f"{name}-{trial}-{variant}"
         if not (run / "verified").exists():
             run.mkdir(parents=True)
             print(run, flush=True)
-            binary = LEGACY if variant.startswith("11") else TOOLS
+            binary = TOOLS if variant == "cpu" else BUILDS[variant[:2]]
             command = [binary / "pilot", "cpu" if variant == "cpu" else "cuda", name,
                        "--parallel", "--verify", "--twice", "--export", run / "export"]
             if name == "automatic":
@@ -117,20 +126,22 @@ def measure(args):
         (run / "verified").touch()
     for name in PRIMARY:
         ref = refs[name][0]
-        dest = args.results / f"{name}-1-12" / "export" / "cold"
-        api = check_api(name, [ref["C"], ref["gamma"]], (ref["model_sha256"], ref["range_sha256"]),
-                        args.prefix)
+        variant = "12-overlap" if args.release else "12"
+        dest = args.results / f"{name}-1-{variant}" / "export" / "cold"
         exported = upstream_predictions(TOOLS, dest, name, args.prefix)
         baseline = [r[ref["held"]] for r in read(BASE / f"{name}-held.csv")]
-        if not (api == exported == baseline):
-            raise ValueError(f"{name}: held-out predictions differ")
-        print(name, "verified", len(api), "predictions")
+        for version in (("12", "13") if args.release else ("12",)):
+            api = check_api(name, [ref["C"], ref["gamma"]], (ref["model_sha256"], ref["range_sha256"]),
+                            args.prefix, BUILDS[version])
+            if not (api == exported == baseline):
+                raise ValueError(f"{name} CUDA {version}: held-out predictions differ")
+            print(name, "CUDA", version, "verified", len(api), "predictions")
     write(args.results / "timings.csv", COLUMNS, timings)
 
 
-def report(folder):
+def report(folder, release=False):
     rows = read(folder / "timings.csv")
-    expected = [(n, i, v, state) for n, i, v in schedule() for state in PASSES]
+    expected = [(n, i, v, state) for n, i, v in schedule(release) for state in PASSES]
     if [(r["dataset"], int(r["trial"]), r["variant"], r["pass"]) for r in rows] != expected:
         raise ValueError("incomplete or reordered trials")
     groups = {}
@@ -157,17 +168,21 @@ def report(folder):
         print(*(f"{median(col):.4f}" for col in zip(*ratios)), f"{wins}/12",
               f"{values[1]:.4f}..{values[-2]:.4f}", f"{values[0]:.4f}..{values[-1]:.4f}",
               "pass" if wins >= 11 and median(values) >= 1.20 else "hold")
+        if release:
+            print("  First job, trials 1-12", *(f"{r[0]:.4f}" for r in ratios))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("measure", "report"))
+    parser.add_argument("--release", action="store_true", help="compare integrated CUDA 12 and 13 builds")
     parser.add_argument("--results", type=Path)
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--prefix", nargs=argparse.REMAINDER, default=[])
     args = parser.parse_args()
+    study = "release" if args.release else "startup"
     if args.mode == "measure":
-        args.results = args.results or Path("startup-runs")
+        args.results = args.results or Path(study + "-runs")
         measure(args)
     else:
-        report(args.results or HERE / "results" / "startup")
+        report(args.results or HERE / "results" / study, args.release)

@@ -1,6 +1,6 @@
 # Phase 5 follow-up · CUDA startup and repeated training
 
-**CUDA 12.9 with initialization during input reading cleared the speed and quality targets on both workloads.** Keep the change in the pilot until review. The C++ API already supports repeated training in one process.
+**CUDA 12.9 with initialization during input reading cleared the speed and quality targets on both workloads.** This study tested the pilot. See the [integrated release benchmarks](../release/README.md) for the subsequent library and CLI changes.
 
 ## First job and subsequent job
 
@@ -48,7 +48,7 @@ Use the [Phase 5 inputs, folds, grid, hardware and thresholds](../phase-05/READM
 - **Same process.** Repeat the whole job immediately after the first export. Each pass reads the inputs again and recreates the solver, CUDA handle and buffers. Reuse no computed matrices. Compare the second pass to the second CPU pass. Also compare the sums of both passes, including startup. Process reuse can benefit other runtimes and filesystem caches as well as CUDA.
 - **Controls.** Measure three fresh processes each with explicit LAZY and EAGER module loading on both versions, plus overlap on 11.7, on the prepared workload. Controls and preliminary probes do not count toward the release test.
 
-Run 12 paired trials per workload, alternating CPU first and last and rotating CUDA variants. Use only the first pass of each process for the fresh-process criterion of ≥1.20× median CPU/CUDA and ≥11 of 12 CUDA wins on **each** workload. Report the full spread and second-smallest to second-largest interval. Require the exact Phase 5 candidate scores, predictions, selected parameters and exported bytes. Verify one distinct export per workload on the 1,000 reserved validation rows with the public API and upstream prediction tools. Report any interruption separately. Keep the production library, CLI and release status unchanged pending review.
+Run 12 paired trials per workload, alternating CPU first and last and rotating CUDA variants. Use only the first pass of each process for the fresh-process criterion of ≥1.20× median CPU/CUDA and ≥11 of 12 CUDA wins on **each** workload. Report the full spread and second-smallest to second-largest interval. Require the exact Phase 5 candidate scores, predictions, selected parameters and exported bytes. Verify one distinct export per workload on the 1,000 reserved validation rows with the public API and upstream prediction tools. Report any interruption separately.
 
 ### Independent confirmation
 
@@ -56,7 +56,7 @@ The first prepared runs put CUDA 12.9 near 1.20×. This prompted a second block 
 
 ## Reproduction
 
-Use the [Phase 5 data preparation](../../phase-05.md#reproduce-the-linux-measurements) and the [same machine and thread budget](../phase-05/manifest.json). Start in a new private working directory under `build/` with prepared.svm, automatic.svm and their matching .folds and .held files. Set `ROOT` to the checkout and `CUDA11` and `CUDA12` to separate toolkit roots. Both builds use SM 86. The measurement driver needs Python 3.10+ and nvidia-ml-py. The external SVM packages are unnecessary here.
+Use the [Gisette preparation steps](../../README.md#release-inputs) and the [same machine and thread budget](../phase-05/manifest.json). Start in a new private working directory under `build/` with prepared.svm, automatic.svm and their matching .folds and .held files. Set `ROOT` to the checkout and `CUDA11` and `CUDA12` to separate toolkit roots. Both builds use SM 86. The measurement driver needs Python 3.10+ and nvidia-ml-py. The external SVM packages are unnecessary here.
 
 ```sh
 for build in legacy out; do

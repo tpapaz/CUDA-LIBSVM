@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "Please cite this software version and the original 2011 research paper."
+type: software
+title: CUDA-LIBSVM
+version: 2.0.0-rc.1
+license: BSD-3-Clause
+authors:
+  - name: CUDA-LIBSVM contributors
+repository-code: "https://github.com/tpapaz/CUDA-LIBSVM"
+preferred-citation:
+  type: conference-paper
+  title: GPU Acceleration for Support Vector Machines
+  authors:
+    - family-names: Athanasopoulos
+      given-names: A.
+    - family-names: Dimou
+      given-names: A.
+    - family-names: Mezaris
+      given-names: V.
+    - family-names: Kompatsiaris
+      given-names: I.
+  collection-title: 12th International Workshop on Image Analysis for Multimedia Interactive Services (WIAMIS)
+  year: 2011
+  month: 4
+  url: "https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b"

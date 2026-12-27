@@ -2,7 +2,7 @@
 
 ## Frozen before timing
 
-Use the repository train_set (first 60 rows per class, first 50 for training, remaining 10 for validation, round-robin stratified folds) to exercise every solver once. Test the original 110-pair preset separately on these 100 training examples. This is a functional check on a balanced subset, not an estimate of population accuracy.
+Use the [historical sample](README.md#sample-input) to exercise every solver once. Take the first 60 rows per class, use 50 for training with round-robin stratified folds and hold out the other 10. Test the original 110-pair preset separately on these 100 training examples. This checks functionality on a balanced subset.
 
 For the two primary studies use raw [UCI Gisette](https://archive.ics.uci.edu/dataset/170/gisette) and the existing crossover inputs. Fix seed 42, five saved stratified folds, C ∈ {0.5, 2, 8}, gamma ∈ {2⁻¹⁵, 2⁻¹³, 2⁻¹¹}, RBF C-SVC, tolerance 0.001. Break ties by smaller C, then smaller gamma. Use the 1,000 labelled validation rows only after selection.
 
@@ -17,13 +17,13 @@ For context run direct LIBSVM once per workload with independent fits in paralle
 
 ## Reproduce the Linux measurements
 
-Use a fresh private directory under the ignored `build/` tree. Use an available GPU and an eight-core CPU allocation. All workers run sequentially. Leave system services and caches alone. The following commands assume a checkout with the dependencies in the [build guide](README.md), Python 3.10, a CUDA 12-capable driver and the CUDA 11.7 toolkit on PATH for the native builds. Change the architecture flags together for other GPUs.
+Download the [sample input](README.md#sample-input) to `build/train_set` first. Use a fresh private directory under the ignored `build/` tree, an available GPU and an eight-core CPU allocation. All workers run sequentially. The following commands assume a checkout with the dependencies in the [build guide](README.md), Python 3.10, a CUDA 12-capable driver and the CUDA 11.7 toolkit on PATH for the native builds. Change the architecture flags together for other GPUs.
 
 ```sh
 root=$PWD
 mkdir -p build/study
 cd build/study
-ln -s "$root/binaries" binaries
+ln -s "$root/build/train_set" train_set
 cmake -S "$root" -B out -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86
 cmake --build out -j2
 
@@ -50,10 +50,7 @@ Check supports an explicit physical GPU index via `--device` (default 0). Use th
 
 ```sh
 curl -fL https://archive.ics.uci.edu/static/public/170/gisette.zip -o gisette.zip
-env/bin/python "$root/benchmarks/prepare.py" binaries/linux/train_set --gisette gisette.zip --crossover
-for pair in prepared-4000 automatic-6000; do
-  for ext in svm folds; do ln -s "$pair.$ext" "${pair%-*}.$ext"; done
-done
+env/bin/python "$root/benchmarks/prepare.py" --gisette gisette.zip --release
 env/bin/python "$study" full
 env/bin/python "$study" collect
 ```

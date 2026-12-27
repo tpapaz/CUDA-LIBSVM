@@ -2,7 +2,7 @@
 
 26 December 2026 · branch `v2` · base `ed1259b9c3c13c2d599996827946619c41389580` plus this follow-up. [Reproduction steps](../../README.md#repeat-the-phase-2-scaling-experiments) · [Raw timings](timings.csv) · [Scores](scores.csv) · [First pilot](../pilot-01/README.md)
 
-**Review before Phase 3.** A second search benefits substantially from an initialized CUDA context. With the fastest tested CPU search baseline on 6,000 Gisette rows, CUDA was 1.033× as fast on the first search and 1.234× on the second. The pair together reached 1.121×. The standalone release target of 1.20× end to end remains unverified.
+**A second search benefits from an initialized CUDA context.** With the fastest tested CPU search baseline on 6,000 Gisette rows, CUDA was 1.033× as fast on the first search and 1.234× on the second. The pair together reached 1.121×.
 
 ## What changed the result
 
@@ -31,7 +31,7 @@ Including input loading reduced the second-search ratio at 16 threads to 1.193×
 
 All 96 searches agreed within each dataset on all nine candidate scores and the chosen parameters. Both original datasets reproduced the first pilot's scores. The larger Gisette search selected C = 8 and gamma = 2⁻¹¹ with 5,838/6,000 correct (97.30% cross-validation). The 9,000-row sample scored 8,910/9,000, equal to its majority-class baseline. These measurements do not establish held-out quality. Linux CPU and CUDA tests and native Windows CPU tests passed.
 
-Keep the 1.20× end-to-end criterion and retain the strongest CPU comparison. A standalone invocation pays the full initialization cost. A library that performs repeated searches in one process can spread that cost across calls. Before expanding the implementation, review whether to prioritize that workflow or investigate the remaining serial solver cost. Phase 3, automatic scaling, final export and the 12-pair release study remain pending.
+A standalone invocation pays the full initialization cost. Repeated searches in one process spread that cost across calls. The [third pilot](../pilot-03/README.md) measured the effect of running solver fits in parallel. The [release study](../release/README.md) reports first and second calls separately.
 
 ## Measurement protocol
 
