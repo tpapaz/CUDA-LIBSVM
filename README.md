@@ -1,49 +1,70 @@
 # CUDA-LIBSVM v2
 
-Tune an RBF classifier and save a standard LIBSVM model. CUDA computes pairwise distances and kernels, then LIBSVM 3.37 fits the classifiers on the CPU. The search reuses work across costs and gamma values, which helps most on dense, high-dimensional datasets.
+CUDA-LIBSVM tunes and trains a support vector machine (SVM) in one command. Give it labelled rows of numbers. It uses an NVIDIA GPU to compare the rows and saves a standard [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) model that can predict labels on a CPU-only machine.
 
-**2.0.0-rc.1 is under review.** Training requires a 64-bit system and an NVIDIA GPU with enough memory for a double-precision distance matrix. Use CUDA 13.5.1 with cuBLAS and a compatible driver. Both 13.5.1 and 12.9 passed the Windows and Linux test suites. Prediction with the upstream tools runs on CPU.
+**2.0.0-rc.1 is under review.** [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Six figures](docs/figures.md)
 
-[Build and CLI reference](docs/training.md) · [C++ example](examples/train.cpp) · [Six figures](docs/figures.md) · [Benchmark results](benchmarks/results/release/README.md) · [Release guide](docs/release.md)
+## Why we rebuilt it
 
-## Train and predict
+Our 2011 research explored how a GPU could speed up LIBSVM. In one video experiment, we described each shot with 6,000 numbers. The GPU sped up comparisons between shots during tuning, while the CPU trained the classifiers.
 
-From the repository root or an extracted binary package, put the directory containing `cuda-libsvm`, `svm-scale` and `svm-predict` on your path. Use a fresh model name. On Windows, run the commands in PowerShell 7.4 or newer for native redirection.
+The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) launched **110 separate runs** with CUDA 5.5. Each recalculated distances between the same examples. With `--preset original`, v2 tries those 110 settings in one process and computes distances **once** when the input values stay fixed.
 
-```sh
-cuda-libsvm --version
-cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output digits.model
-svm-scale -r digits.model.range examples/test.svm > scaled.svm
-svm-predict scaled.svm digits.model predictions.txt
-```
+## When to use it
 
-The example selects C = 0.5 and gamma = 2⁻¹⁵, scores 8/12 in cross-validation and predicts `1` and `-1` on the two test rows. It illustrates the interface. For preprocessed inputs, omit `--scale minmax` and pass the test rows in those same units directly to `svm-predict`.
+Use v2 when you have many measurements per example, need to try several settings and want LIBSVM-compatible predictions. The command line and C++ library work without Python.
 
-The model is an ordinary RBF C-SVC model. Keep its `.range` file for scaled predictions. The `.scores.csv` and `.folds` files record the grid and assignments. See the [options and file formats](docs/training.md#train-and-predict), [capacity checks](docs/training.md#capacity-and-errors) and [troubleshooting](docs/training.md#troubleshooting).
+| Your goal | Where to start |
+| --- | --- |
+| Train on a small dataset or use known settings | [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) on the CPU avoids GPU startup. |
+| Run training and prediction on the GPU | [cuML](https://docs.nvidia.com/cuml/latest/api/generated/cuml.svm.SVC/) for Python or [ThunderSVM](https://github.com/Xtra-Computing/thundersvm) for LIBSVM-style commands. |
+| Fit more rows into limited memory | Try a [linear model or an approximate kernel](https://scikit-learn.org/stable/modules/kernel_approximation.html). Doubling the rows in v2 quadruples the [space for comparisons](docs/training.md#capacity-and-errors). |
+
+If you’re [choosing a classifier](docs/training.md#choosing-a-classifier), compare accuracy on your own data. Our benchmarks cover SVMs only.
 
 ## How training works
 
-![CPU reads training rows while CUDA initializes. The GPU computes distances and RBF kernels. CPU solvers compare costs and refit the winner before model export.](docs/figures/workflow.svg)
+The radial basis function (RBF) kernel gives nearby examples higher similarity scores. Two settings matter here.
 
-Prepared inputs share one distance matrix across the grid. With automatic scaling the program learns ranges using each fold’s training rows, reuses distances within that fold and fits a new scaler on all training data for the final model. For [repeated jobs](docs/training.md#repeated-training), call `cuda_libsvm::train` in the same process to reuse the CUDA context.
+- `gamma` controls how quickly similarity falls with distance.
+- `C` controls how strongly the model penalizes training errors.
+
+The GPU calculates similarities for each `gamma`. LIBSVM 3.37 on the CPU reuses them for every `C`. The [default search](docs/training.md#how-the-search-works) tests nine pairs on five groups of rows, then trains the winner on all training rows. With automatic scaling, each split gets its own scale and distances.
+
+![The CPU reads the data while CUDA starts. The GPU computes distances and similarities. The CPU compares settings and saves the final model.](docs/figures/workflow.svg)
+
+## Train and predict
+
+Use 64-bit Windows or Linux with CUDA 13.5.1 or 12.9. After setup, run this example from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
+
+```sh
+cuda-libsvm --version
+cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output toy.model
+svm-scale -r toy.model.range examples/test.svm > scaled.svm
+svm-predict scaled.svm toy.model predictions.txt
+```
+
+Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `1` then `-1`. Keep `toy.model.range` with the model to [scale new examples consistently](docs/training.md#train-and-predict).
 
 ## Where CUDA helps
 
-On Gisette with 5,000 features, one RTX A6000 and eight Intel Core i9-14900K cores, CUDA 13.5.1 won all 12 fresh-process pairs per workload. Each trial timed training input through final model export. The CPU used the same kernel reuse, solver, folds and thread budget.
+We trained models to tell handwritten **4s from 9s** on [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), with 5,000 features per digit. We measured the time from reading the file to saving the model. Both versions reused calculations and ran the same solver on eight Intel Core i9-14900K cores. CUDA 13.5.1 also used an RTX A6000.
 
-| Workload | CPU median | CUDA median | Median paired speedup | Held-out correct |
+| Training data | Optimized CPU median | CUDA median | Median paired speedup | Correct on unseen digits |
 | --- | ---: | ---: | ---: | ---: |
-| 4,000 prepared rows | 1.464 s | 1.110 s | **1.32×** | 977 / 1,000 |
-| 6,000 rows with automatic scaling | 13.360 s | 8.170 s | **1.64×** | 981 / 1,000 |
+| 4,000 rows, already scaled | 1.464 s | 1.110 s | **1.32×** | 977 / 1,000 |
+| 6,000 rows, automatic scaling | 13.360 s | 8.170 s | **1.64×** | 981 / 1,000 |
 
-On 1,000 prepared rows in a separate [size study](docs/figures.md#2-runtime-by-training-size), the CPU won all three fresh runs. Startup, feature count and solver time affect the result. The host kernel and GPU distance matrix grow quadratically with training rows. The implementation uses dense storage even for sparse text.
+Both versions made identical predictions. CUDA finished first in [all 12 paired runs](benchmarks/results/release/README.md) per workload. In a separate [size study](docs/figures.md#2-runtime-by-training-size), the CPU won on 1,000 already scaled rows.
 
-![Time to save a model at four training sizes. On prepared data the CPU leads at 1,000 rows and CUDA at the three larger sizes.](docs/figures/runtime.svg)
+![The CPU leads at 1,000 prepared rows and CUDA at the three larger sizes.](docs/figures/runtime.svg)
 
-[Paired results and ranges](benchmarks/results/release/README.md) · [Five-way comparison](benchmarks/results/phase-05/README.md) · [Linux protocol](benchmarks/phase-05.md) · [Rebuild the figures](docs/figures.md#reproduction)
+In an [earlier five-way study](benchmarks/results/phase-05/README.md#five-way-comparison), v2 with CUDA 11.7 finished both searches faster than the cuML and ThunderSVM scripts we tested. All five methods agreed on the unseen digits. The timings reflect each tool’s solver, input reader and export format.
 
 ## Research and history
 
-Please cite [A. Athanasopoulos, A. Dimou, V. Mezaris and I. Kompatsiaris, *GPU Acceleration for Support Vector Machines*](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), WIAMIS 2011, Delft, and identify the software version used. [Citation metadata](CITATION.cff) · [Changelog](CHANGELOG.md) · [Software and data notices](NOTICE.md)
+Please cite [A. Athanasopoulos, A. Dimou, V. Mezaris and I. Kompatsiaris, *GPU Acceleration for Support Vector Machines*](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), WIAMIS 2011, Delft, and identify the software version used.
 
-Original v2 code and documentation use the [BSD 3-Clause License](LICENSE). The [v1.2 source, original instructions, acknowledgements and disclaimer](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) remain available for reproducing historical work. Version 2 builds independently.
+Original v2 code and documentation use the [BSD 3-Clause License](LICENSE). The [v1.2 source](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) preserves the original instructions, acknowledgements and disclaimer.
+
+[Citation metadata](CITATION.cff) · [Changelog](CHANGELOG.md) · [Software and data notices](NOTICE.md) · [Release guide](docs/release.md)

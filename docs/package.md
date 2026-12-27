@@ -1,12 +1,16 @@
 # CUDA-LIBSVM v2 · Binary package
 
-This review build contains a trainer, the upstream LIBSVM scaling and prediction tools, a static C++17 library and examples. Verify the archive against `SHA256SUMS` before extracting it into a fresh directory. Run the following from the directory containing `bin` and `examples`. Keep the directory structure intact.
+This package tunes and trains a support vector machine for classification. The GPU compares rows of numbers using a radial basis function (RBF) kernel. LIBSVM trains the models on the CPU. The saved model works on a CPU-only machine.
+
+Check the archive against `SHA256SUMS` and extract it into a fresh directory. Keep the directory structure intact. Run the commands for your system from the folder containing `bin` and `examples`. The command-line tools work without Python.
 
 ## Requirements
 
-Use a 64-bit x86 machine, an NVIDIA GPU and a compatible driver. Select the CUDA 13.5.1 build for a new setup or the 12.9 build for an existing 12.9 installation. The archive name identifies the CUDA major and minor version. The trainer needs the corresponding CUDA runtime, cuBLAS and OpenMP runtime. The package does not install these libraries or change the driver. Prediction runs on CPU.
+Use a 64-bit x86 machine, an NVIDIA GPU and a compatible driver. Select the CUDA 13.5.1 build for a new setup or the 12.9 build for an existing 12.9 installation. The archive name identifies the CUDA major and minor version. The trainer needs the corresponding CUDA runtime, cuBLAS and OpenMP runtime. Install these dependencies separately if needed.
 
-Review binaries target SM 75, 80, 86, 89 and 90. For a different architecture, build from source. For best results keep input files and output models on a local disk. The distance matrix needs 8 × rows² bytes on the device. Host storage includes approximately 16 × rows² bytes for the kernel and 8 × rows × features bytes for dense inputs, plus solver caches and working memory.
+These builds target NVIDIA GPUs with [compute capability](https://developer.nvidia.com/cuda/gpus) 7.5, 8.0, 8.6, 8.9 and 9.0. For a different architecture, build from source.
+
+Training stores distances on the GPU and similarity scores in system RAM. For 10,000 rows these tables alone need about 0.75 GiB and 1.49 GiB respectively. Doubling the rows quadruples both sizes. Allow additional room for the input, temporary storage and the CPU solver.
 
 ### Linux
 
@@ -29,14 +33,20 @@ $env:OMP_NUM_THREADS = 2
 
 ## Train, scale and predict
 
+The trainer tests nine pairs of settings on five different splits of the 12 training rows. It then uses the winning settings to train one model on all 12 rows.
+
 ```sh
 cuda-libsvm --version
-cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output digits.model
-svm-scale -r digits.model.range examples/test.svm > scaled.svm
-svm-predict scaled.svm digits.model predictions.txt
+cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output toy.model
+svm-scale -r toy.model.range examples/test.svm > scaled.svm
+svm-predict scaled.svm toy.model predictions.txt
 ```
 
-Expect `correct=8/12` during selection and predictions `1` and `-1`. Use a fresh model name for another run. Keep `digits.model.range` with the model to transform new rows. Omit scaling for prepared features and give `svm-predict` inputs in their original training units. The trainer also saves `.scores.csv` and `.folds`. Run `cuda-libsvm --help` for grid and fold options.
+Expect `correct=8/12` during tuning. The last command writes the two predictions to `predictions.txt`, first `1` then `-1`.
+
+- **For prediction**, keep `toy.model` and `toy.model.range` together. Apply the saved ranges to new rows with `svm-scale -r` before calling `svm-predict`.
+- **For already prepared data**, omit `--scale minmax` and skip `svm-scale`. Use the same units for training and prediction.
+- **To review the search**, open `toy.model.scores.csv` for the results and `toy.model.folds` for the row assignments. Use a fresh model name for another run. See `cuda-libsvm --help` for options.
 
 ## Use the library
 

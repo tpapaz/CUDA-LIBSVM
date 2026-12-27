@@ -1,8 +1,16 @@
 # CUDA-LIBSVM v2 benchmarks
 
-The benchmark driver compares CPU and CUDA grid searches for RBF C-SVC. Both paths share the LIBSVM solver, fold assignments, scoring and precomputed row layout. Start with the [release results](results/release/README.md) or [rebuild the figures offline](../docs/figures.md#reproduction).
+We timed how long it took to choose settings and save a model that distinguishes handwritten 4s from 9s. We checked predictions on 1,000 digits kept out of training. Start with the [six figures](../docs/figures.md) for a visual summary.
 
-[First pilot](results/pilot-01/README.md) · [Five-way study](phase-05.md) · [Initial results](results/phase-05/README.md) · [Startup experiments](results/startup/README.md)
+| Question | Where to look |
+| --- | --- |
+| How much does CUDA help? | The [release comparison](results/release/README.md) gives the CPU and GPU versions the same reuse strategy, LIBSVM solver, validation splits and CPU thread budget. It tests CUDA 13.5.1 and 12.9. |
+| How does v2 compare with other SVM tools? | The [earlier five-way study](results/phase-05/README.md#five-way-comparison) includes direct LIBSVM, ThunderSVM and cuML. It used CUDA 11.7 for v2. Each tool loads data, trains and saves models differently. |
+| When does CPU training win? | The [size study](../docs/figures.md#2-runtime-by-training-size) varies the number of rows. The [startup experiments](results/startup/README.md) explain the cost of starting a new process. |
+
+These are separate experiments. Compare times within one study. The optimized CPU version is a benchmark tool. For everyday training, see the [user guide](../docs/training.md).
+
+[First pilot](results/pilot-01/README.md) · [Five-way protocol](phase-05.md) · [Rebuild the figures offline](../docs/figures.md#reproduction)
 
 ## Release inputs
 

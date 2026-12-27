@@ -1,53 +1,101 @@
-# CUDA-LIBSVM v2 training
+# Training a classifier with CUDA-LIBSVM v2
 
-Use the installed command for one training run, or call the C++17 library repeatedly in one process. Both paths use CUDA for RBF kernel computation and upstream LIBSVM 3.37 for classification. The calling thread initializes CUDA while a CPU worker reads the input. The reader finishes before search begins. The library then checks the available GPU memory against the actual data dimensions before allocating buffers.
+The trainer uses LIBSVM’s classification method (`C-SVC`) with a radial basis function (RBF) kernel. For regression, other kernels or CPU-only training, use [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/).
+
+If you have the [binary package](package.md), set up its paths and skip to [Train and predict](#train-and-predict). To integrate training into a program, see [C++ usage](#c-usage).
+
+## Choosing a classifier
+
+Start with the data you have. For a table of measurements, compare the RBF classifier with a simple linear model and [boosted decision trees](https://xgboost.readthedocs.io/en/stable/). For images, a [pretrained network](https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html) can turn each image into a row of numbers. You can try different SVM settings on those rows without retraining the network.
+
+Use the same training and validation rows for each method. Compare accuracy, training time and memory use, then check your choice on a separate test set. The [Gisette results](figures.md) cover SVMs only.
+
+## How the search works
+
+Think of a handwritten digit described by a row of numbers. The **distance** between two rows measures how far apart they are. The RBF **kernel** turns that distance into a similarity score. Identical rows score 1. Very different rows score close to 0.
+
+- **`gamma`** sets how quickly similarity falls with distance. A larger value gives each example a smaller area of influence.
+- **`C`** sets the penalty for training errors. A larger value puts more weight on getting the training examples right.
+
+The default search tries three values of each setting, giving nine pairs. To compare them fairly, the trainer divides the rows into five groups called *folds*, keeping the class proportions similar. It trains on four groups and predicts the fifth, rotating until each row has one prediction per pair. This is **five-fold cross-validation**.
+
+The GPU calculates the squared distances between rows. For each `gamma` it turns them into a table of similarities. LIBSVM 3.37 on the CPU can try every `C` with the same table and train several classifiers in parallel.
+
+### Choosing how to scale the data
+
+A feature measured in thousands can dominate a distance calculation when another ranges from 0 to 1.
+
+- **Use `--scale minmax`** to put features on comparable scales. In each round only the four training groups determine the ranges. The trainer applies those same ranges to the fifth group before predicting its labels.
+- **Omit `--scale`** to use the numbers as supplied. This works for features already in comparable units. Avoid learning a scale from the entire dataset before cross-validation, since that gives training access to information from the rows it will predict.
+
+Different ranges change the distances, so automatic scaling repeats the calculation once per fold. These counts cover the search alone, with five folds.
+
+| Search | Distance tables computed | Similarity tables computed | Classifiers trained |
+| --- | ---: | ---: | ---: |
+| Nine pairs, prepared features | 1 | 3 | 45 |
+| Nine pairs, automatic scaling | 5 | 15 | 45 |
+| `--preset original`, prepared features | 1 | 10 | 550 |
+| `--preset original`, automatic scaling | 5 | 50 | 550 |
+
+The pair with the most correct predictions wins. Ties favor smaller `C`, then smaller `gamma`. The trainer fits one final model on **all training rows**. With automatic scaling, it learns and saves new ranges from those rows. Keep the separate test set untouched until this step is complete.
 
 ## Build and install
 
-Use a 64-bit C/C++ toolchain, CMake 3.24 or newer, OpenMP, a CUDA toolkit with cuBLAS and a compatible NVIDIA driver. The target architecture must match the GPU. CMake fetches the pinned LIBSVM archive and verifies its SHA-256. For offline builds, use `-DFETCHCONTENT_SOURCE_DIR_LIBSVM=/path/to/libsvm-337` with a verified source tree.
+These commands install the trainer, the C++17 library and the two LIBSVM tools used below. You need a 64-bit C/C++ toolchain, CMake 3.24+, OpenMP, Python 3 for the test targets and a CUDA toolkit with cuBLAS and a compatible NVIDIA driver. The installed commands run without Python.
 
-We recommend CUDA 13.5.1 for new builds on compatible systems. CUDA 12.9 also passed the [release benchmarks](../benchmarks/results/release/README.md). When multiple toolkits are available, configure a fresh build directory per version. Pass `-DCMAKE_CUDA_COMPILER="$CUDA_ROOT/bin/nvcc"` and `-DCUDAToolkit_ROOT="$CUDA_ROOT"` with `CUDA_ROOT` pointing to the chosen toolkit. Use the same toolkit when building a downstream C++ application.
+Use CUDA 13.5.1 for a new build. CUDA 12.9 also passed the [release checks](../benchmarks/results/release/README.md). CMake downloads LIBSVM 3.37 and verifies its SHA-256. For an offline build, add `-DFETCHCONTENT_SOURCE_DIR_LIBSVM=/path/to/libsvm-337` to the configure command with a verified source tree.
 
-From the repo root on Linux, this example targets SM 86. Keep the CUDA runtime, cuBLAS and OpenMP runtime on the dynamic loader's search path.
+Run the commands for your system from the project root. Replace the example value for `CMAKE_CUDA_ARCHITECTURES` with your GPU’s [compute capability](https://developer.nvidia.com/cuda/gpus) without the decimal point. For example, 8.6 becomes `86`.
+
+### Linux
+
+Keep the CUDA runtime, cuBLAS and OpenMP runtime on the library search path. To choose a specific toolkit, set `CUDA_ROOT` to its directory and add `-DCMAKE_CUDA_COMPILER="$CUDA_ROOT/bin/nvcc" -DCUDAToolkit_ROOT="$CUDA_ROOT"` to the configure command. Use a fresh build directory per toolkit.
 
 ```sh
-cmake -S . -B build/prod -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBUILD_PILOT=OFF -DBUILD_TESTING=OFF
+cmake -S . -B build/prod -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBUILD_PILOT=OFF -DBUILD_TESTING=ON
 cmake --build build/prod --parallel 2
 cmake --install build/prod --prefix "$PWD/build/install"
+cmake --install build/prod --prefix "$PWD/build/install" --component inference
 export PATH="$PWD/build/install/bin:$PATH"
 ```
 
-For Windows x64, use a Visual Studio C++ developer shell with a compatible CUDA toolkit and Ninja. This PowerShell example targets SM 75. Both 13.5.1 and 12.9 passed on an RTX 2060 with MSVC 19.39. Set `CUDA_PATH` to the selected toolkit first.
+### Windows
+
+Use a Visual Studio x64 developer PowerShell with Ninja available. Set `CUDA_PATH` to the selected toolkit first. We tested both versions on an RTX 2060 with MSVC 19.39.
 
 ```powershell
 $env:PATH = "$env:CUDA_PATH\bin\x64;$env:CUDA_PATH\bin;$env:PATH"
 cmake -S . -B build/prod -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release `
-  -DCMAKE_CUDA_ARCHITECTURES=75 -DBUILD_PILOT=OFF -DBUILD_TESTING=OFF `
+  -DCMAKE_CUDA_ARCHITECTURES=75 -DBUILD_PILOT=OFF -DBUILD_TESTING=ON `
   "-DCMAKE_CUDA_COMPILER=$env:CUDA_PATH/bin/nvcc.exe" "-DCUDAToolkit_ROOT=$env:CUDA_PATH"
 cmake --build build/prod --parallel 2
 cmake --install build/prod --prefix "$PWD/build/install"
+cmake --install build/prod --prefix "$PWD/build/install" --component inference
 $env:PATH = "$PWD\build\install\bin;$env:PATH"
 ```
 
-The minimal build excludes the CPU benchmark, OpenBLAS, Python and test executables. For the example below, use the upstream `svm-scale` and `svm-predict` commands or build them alongside the trainer. To include them, change `-DBUILD_TESTING=OFF` to `-DBUILD_TESTING=ON` in the configure command, provide Python 3, then run this extra command after the standard install.
+### Trainer only
 
-```sh
-cmake --install build/prod --prefix "$PWD/build/install" --component inference
-```
-
-Run `cuda-libsvm --version` to confirm the build. The [benchmark build](../benchmarks/README.md#build) also compares against the CPU solver. A CPU-only build with `ENABLE_CUDA=OFF` produces test and benchmark targets only.
+If you already have `svm-scale` and `svm-predict`, set `-DBUILD_TESTING=OFF` and skip the `--component inference` step. This removes the Python build requirement. For CPU comparisons, follow the [benchmark build](../benchmarks/README.md#build).
 
 ## Train and predict
 
-Use LIBSVM text with one labelled example per row, integer class labels and strictly increasing positive feature indices. Missing values are zero. Each class must have at least one row per fold. Keep evaluation data separate.
+The first line of [examples/train.svm](../examples/train.svm) is `-1 1:-5 2:-1`. The class label is `-1`. Feature 1 has value `-5` and feature 2 has value `-1`. Use one example per line with an integer label and positive feature indices in increasing order. Missing features count as zero. Each class needs at least as many rows as there are folds.
+
+Run the commands below from the project root with an unused model name. On Windows, use PowerShell 7.4 or newer for output redirection.
 
 ```sh
-cuda-libsvm train examples/train.svm --folds 5 --seed 42 --scale minmax --output digits.model
-svm-scale -r digits.model.range examples/test.svm > scaled.svm
-svm-predict scaled.svm digits.model predictions.txt
+cuda-libsvm --version
+cuda-libsvm train examples/train.svm --scale minmax --folds 5 --seed 42 --output toy.model
+svm-scale -r toy.model.range examples/test.svm > scaled.svm
+svm-predict scaled.svm toy.model predictions.txt
 ```
 
-The tiny example gives 8 correct out of 12 cross-validation predictions and predicts 1 and −1 for the two separate test rows. It illustrates the interface. Use representative data for quality estimates. For native output redirection on Windows, use PowerShell 7.4 or newer.
+1. **Train.** All nine pairs tie at `correct=8/12` during cross-validation. The tie rule selects `C = 0.5` and `gamma = 2⁻¹⁵`.
+2. **Apply the saved scale.** `svm-scale -r` uses the training ranges on the [test rows](../examples/test.svm). The first row’s values `3` and `1` become `0.6` and `0.5`. With prepared features, skip this command and give `svm-predict` the test file in the same units as the training file.
+3. **Predict.** `predictions.txt` should contain `1` on the first line and `-1` on the second. These two examples check that the commands work. Use a larger, representative test set to estimate accuracy.
+
+### Options
 
 | Option | Meaning |
 | --- | --- |
@@ -63,22 +111,24 @@ For a custom search on prepared features, run the following.
 
 ```sh
 cuda-libsvm train examples/train.svm --c 1,4,16 --gamma 0.125,0.5 --output custom.model
-svm-predict examples/test.svm custom.model predictions.txt
+svm-predict examples/test.svm custom.model custom-predictions.txt
 cuda-libsvm train examples/train.svm --preset original --output grid.model
 ```
 
-Scores count correct validation predictions across all folds. Ties favor smaller C, then smaller gamma. The command prints the selected values, correct and total counts, folds, seed and output path after a successful save.
+The original preset restores the 110 parameter pairs from v1.2. The v2 rules for scaling and splitting the data still apply, so older experiments may give different scores.
+
+### Files to keep
 
 | File | Contents |
 | --- | --- |
-| `digits.model` | Standard LIBSVM RBF model. |
-| `digits.model.range` | Only for automatic scaling. Keep with the model and restore before prediction. Constant features drop out. Values outside training ranges may extrapolate. |
-| `digits.model.scores.csv` | One row per candidate with C, gamma, correct count, total and a 1 for the winner. |
-| `digits.model.folds` | Zero-based input row and fold IDs in input order. Reuse with the same input in the pilot for CPU comparisons. |
+| `toy.model` | Standard LIBSVM RBF model. |
+| `toy.model.range` | Only for automatic scaling. Keep with the model and restore before prediction. Constant features drop out. Values outside training ranges may extrapolate. |
+| `toy.model.scores.csv` | One row per candidate with C, gamma, correct count, total and a 1 for the winner. |
+| `toy.model.folds` | Zero-based input row and fold IDs in input order. Reuse with the same input in the pilot for CPU comparisons. |
 
 ## C++ usage
 
-The [complete example](../examples/train.cpp) uses the [public header](../include/cuda_libsvm.hpp). Build it as a separate consumer against the install prefix. On Windows, add `-G Ninja -DCMAKE_TRY_COMPILE_CONFIGURATION=Release "-DCUDAToolkit_ROOT=$env:CUDA_PATH"` to the first command so the compiler checks use the same configuration as the build.
+The [complete example](../examples/train.cpp) uses the [public header](../include/cuda_libsvm.hpp). Build it against the installation above with the same CUDA toolkit. On Windows, add `-G Ninja -DCMAKE_TRY_COMPILE_CONFIGURATION=Release "-DCUDAToolkit_ROOT=$env:CUDA_PATH"` to the first command so the compiler checks use the same configuration as the build.
 
 ```sh
 cmake -S examples -B build/example -DCMAKE_PREFIX_PATH="$PWD/build/install" -DCMAKE_BUILD_TYPE=Release
@@ -100,9 +150,13 @@ The second call can reuse the initialized CUDA context. Each call rereads the in
 
 ## Capacity and errors
 
+All inputs use dense storage, even if the file leaves out many zeros. With 10,000 rows, the pairwise tables alone need about 0.75 GiB of GPU memory and 1.49 GiB of system RAM. Twice as many rows need four times that space.
+
 A dense training matrix uses 8 × rows × features bytes before scaling. Distances use 8 × rows² bytes of GPU memory. The host kernel uses approximately 16 × rows² bytes on x64. Allow additional room for buffers, feature nodes, scaling and up to 64 MiB per concurrent solver cache. Set `OMP_NUM_THREADS` to limit parallel work. The memory checks cannot reserve capacity against other processes.
 
-The CLI exits with 0 on success, 2 for invalid arguments and 1 for input, memory, CUDA or output failures. The library throws exceptions. If no GPU is visible, check device visibility, driver and runtime compatibility. CPU execution is available only in the benchmark and test suite.
+The trainer starts CUDA while reading the input and checks free GPU memory before allocating its buffers. Only the benchmark and test suite support CPU-only training.
+
+The command exits with 0 on success, 2 for invalid arguments and 1 for input, memory, CUDA or output failures. The library throws exceptions.
 
 Use a new output name. Existing outputs are protected. The writer stages files beside the target and publishes the model last. On Linux the filesystem must support hard links. A failed or interrupted run may leave partial files after abrupt termination. Check the exit status and use a fresh name before retrying.
 
