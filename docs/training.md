@@ -78,7 +78,7 @@ $env:PATH = "$PWD\build\install\bin;$env:PATH"
 
 ### Trainer only
 
-If you already have `svm-scale` and `svm-predict`, set `-DBUILD_TESTING=OFF` and skip the `--component inference` step. This removes the Python build requirement. For CPU comparisons, follow the [benchmark build](../benchmarks/README.md#build).
+If you only need the trainer and C++ library, set `-DBUILD_TESTING=OFF` and skip the `--component inference` step. This removes the Python build requirement. Keep the inference tools if you want the bundled high-precision scaler. For CPU comparisons, follow the [benchmark build](../benchmarks/README.md#build).
 
 ## Train and predict
 
@@ -94,8 +94,10 @@ svm-predict scaled.svm toy.model predictions.txt
 ```
 
 1. **Train.** All nine pairs tie at `correct=8/12` during cross-validation. The tie rule selects `C = 0.5` and `gamma = 2⁻¹⁵`.
-2. **Apply the saved scale.** `svm-scale -r` uses the training ranges on the [test rows](../examples/test.svm). The first row’s values `3` and `1` become `0.6` and `0.5`. With prepared features, skip this command and give `svm-predict` the test file in the same units as the training file.
+2. **Apply the saved scale.** The bundled `svm-scale -r` uses the training ranges on the [test rows](../examples/test.svm). The first row’s values `3` and `1` become approximately `0.6` and `0.5`. With prepared features, skip this command and give `svm-predict` the test file in the same units as the training file.
 3. **Predict.** `predictions.txt` should contain `1` on the first line and `-1` on the second. These two examples check that the commands work. Use a larger, representative test set to estimate accuracy.
+
+The [upstream LIBSVM 3.37 scaler](https://github.com/cjlin1/libsvm/blob/v337/svm-scale.c#L389) prints six significant digits per feature. Two points on opposite sides of a decision boundary can round to the same inputs. Our bundled scaler keeps up to 17 significant digits so `svm-predict` can read back the same double-precision feature values. The range file and prediction command stay the same.
 
 ### Options
 
@@ -170,6 +172,6 @@ Use a new output name. Existing outputs are protected. The writer stages files b
 | No device or no suitable kernel image | Check GPU visibility and driver support. Rebuild with `CMAKE_CUDA_ARCHITECTURES` set for your GPU. |
 | Insufficient device or host memory | Reduce the number of rows or choose a machine with more free memory. A smaller search grid still requires a full distance matrix. |
 | Invalid folds or feature indices | Check the least frequent class count, reduce the number of folds if needed, and sort unique feature indices from 1 upwards. |
-| Prediction differs after scaling | Restore the saved range once on the original input. Never learn a new range on held-out data or pass pre-scaled data to a model that scales internally. |
+| Prediction differs after scaling | Check which scaler runs with `command -v svm-scale` on Linux or `Get-Command svm-scale` on Windows. Use the bundled scaler on the original input with the saved range. Pass raw values to the C++ API when the model scales internally. |
 | Output path already exists | Choose an unused basename in a writable directory. Check for the model and all sidecar files. |
 | Small jobs are slow | Include initialization when measuring one-off work. Compare repeated calls in one process and check the [measured size curve](figures.md#2-runtime-by-training-size). |

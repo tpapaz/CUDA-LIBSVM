@@ -49,6 +49,19 @@ with tempfile.TemporaryDirectory() as work:
     scaled.write_text(invoke(scale, "-r", ranges, test))
     invoke(predict, "-q", scaled, model, result)
     assert result.read_text().split() == ["1", "-1"]
+
+    # Six significant digits collapse both second features to -0.342859.
+    # Keep the two sides of the decision boundary distinct after scaling.
+    boundary = root / "boundary.svm"
+    boundary.write_text("1 1:1.5 2:-0.6857172\n-1 1:1.5 2:-0.6857174\n")
+    scaled.write_text(invoke(scale, "-r", ranges, boundary))
+    invoke(predict, "-q", scaled, model, result)
+    labels = result.read_text().split()
+    assert labels == ["1", "-1"], (labels, scaled.read_text())
+    # The first feature needs all 17 digits to round-trip through text.
+    for row in scaled.read_text().splitlines():
+        assert float(row.split()[1].split(":")[1]) == -1.0 + 2.0 * 6.5 / 10.0
+
     original = model.read_bytes()
     invoke(*cmd, fail=True)
     assert model.read_bytes() == original

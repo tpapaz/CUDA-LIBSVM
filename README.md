@@ -2,7 +2,7 @@
 
 CUDA-LIBSVM tunes and trains a support vector machine (SVM) in one command. Give it labelled rows of numbers. It uses an NVIDIA GPU to compare the rows and saves a standard [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) model that can predict labels on a CPU-only machine.
 
-**2.0.0-rc.1 is under review.** [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Figures](docs/figures.md)
+**Release candidate 2.0.0-rc.1** · [Downloads](https://github.com/tpapaz/CUDA-LIBSVM/releases) · [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Figures](docs/figures.md)
 
 ## Why we rebuilt it
 
@@ -39,7 +39,7 @@ The GPU calculates similarities for each `gamma`. LIBSVM 3.37 on the CPU reuses 
 
 ## Train and predict
 
-The included example uses just 12 rows, so you can follow the whole search and check the saved model. Use 64-bit Windows or Linux with CUDA 13.5.1 or 12.9. After setup, run these commands from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
+The included example uses 12 rows, so you can follow the whole search and check the saved model. Choose the [Windows or Linux package](https://github.com/tpapaz/CUDA-LIBSVM/releases) for CUDA 13.5.1 or 12.9. Follow the [setup instructions](docs/package.md#requirements), then run these commands from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
 
 ```sh
 cuda-libsvm --version
@@ -48,7 +48,9 @@ svm-scale -r toy.model.range examples/test.svm > scaled.svm
 svm-predict scaled.svm toy.model predictions.txt
 ```
 
-Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `1` then `-1`. Keep `toy.model.range` with the model to [scale new examples consistently](docs/training.md#train-and-predict).
+Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `1` then `-1`. Keep `toy.model.range` with the model. Use the bundled `svm-scale` to [preserve precision](docs/training.md#train-and-predict) when you scale new examples. Rounding can change the label of a point close to the decision boundary.
+
+Testing the release candidate? [Report a problem](https://github.com/tpapaz/CUDA-LIBSVM/issues/new) with your OS, GPU model, `cuda-libsvm --version` output and a small example we can reproduce. Remove private data and local paths before posting.
 
 ## Where CUDA helps
 

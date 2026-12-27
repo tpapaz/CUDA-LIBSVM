@@ -1,6 +1,6 @@
 # Comparing five SVM workflows on Gisette
 
-The [current comparison](results/five-way/README.md) repeats the [original Phase 5 study](results/phase-05/README.md) with CUDA 13.5.1 for v2. The CUDA worker starts the runtime while reading the input, just like the training command. The CPU and GPU paths share the distance correction. All native workers, including the direct LIBSVM baseline, use the same higher-precision model writer. The LIBSVM solver and prediction tools are unchanged.
+The [current comparison](results/five-way/README.md) repeats the [original Phase 5 study](results/phase-05/README.md) with CUDA 13.5.1 for v2. The CUDA worker starts the runtime while reading the input, just like the training command. The CPU and GPU paths share the distance correction. All native workers, including the direct LIBSVM baseline, use the same higher-precision model writer. We checked the recorded results with upstream LIBSVM 3.37 tools. The bundled `svm-scale` now writes up to 17 significant digits per feature. Scaling the test rows happens after timing. The solver and `svm-predict` are unchanged.
 
 ## Frozen before timing
 
@@ -11,7 +11,7 @@ For the two primary studies use raw [UCI Gisette](https://archive.ics.uci.edu/da
 * Prepared uses a stratified 4,000-row sample divided by 1,000.
 * Automatic uses all 6,000 training rows. Learn min/max on each fold's training partition. Transform to [−1, 1], map constants to zero and allow extrapolation. Learn a fresh range on the full training split for final fitting.
 
-Use one GPU and an eight-core budget throughout. Run the optimized OpenBLAS CPU and CUDA implementations with double-precision distances and the same LIBSVM 3.37 solver. Start a fresh process for every measurement. Alternate CPU first on odd trials and CUDA first on even trials for 12 pairs per workload. Time reading training inputs through writing the final model and any scaler, including initialization inside that interval, preprocessing, transfers, cross-validation and refit. Exclude prediction checks. Compare each saved model with the in-memory results using upstream tools. Repeated identical exports can share one check.
+Use one GPU and an eight-core budget throughout. Run the optimized OpenBLAS CPU and CUDA implementations with double-precision distances and the same LIBSVM 3.37 solver. Start a fresh process for every measurement. Alternate CPU first on odd trials and CUDA first on even trials for 12 pairs per workload. Time reading training inputs through writing the final model and any scaler, including initialization inside that interval, preprocessing, transfers, cross-validation and refit. Exclude prediction checks. Compare each saved model with the in-memory results using the bundled prediction tools. Repeated identical exports can share one check.
 
 For each workload require **both** a median paired CPU/CUDA ratio ≥ 1.20 and at least 11 CUDA wins out of 12. Report all ratios and the interval from second-smallest to second-largest. Allow at most one fewer correct held-out prediction than CPU. Require zero differences between native and exported CUDA predictions. Compare every candidate against direct LIBSVM and investigate any selection differences. A miss on either workload keeps the release on hold.
 
@@ -59,7 +59,7 @@ env/bin/python "$study" full
 env/bin/python "$study" collect
 ```
 
-The small run exercises the five methods plus the reuse control. The original CLI grid uses its own seeded folds and is checked separately. For each distinct timed CUDA export, collection refits the chosen C and gamma with the public C++ API and requires identical model and scaler bytes. It compares `Result::predict` on unscaled validation rows (already converted to the prescribed units for prepared features) against the upstream tools on the measured export. The adapters record external in-memory predictions. Their exported models are timed but do not enter the LIBSVM compatibility check.
+The small run exercises the five methods plus the reuse control. The original CLI grid uses its own seeded folds and is checked separately. For each distinct timed CUDA export, collection refits the chosen C and gamma with the public C++ API and requires identical model and scaler bytes. It compares `Result::predict` on unscaled validation rows (already converted to the prescribed units for prepared features) against the bundled prediction tools on the measured export. The adapters record external in-memory predictions. Their exported models are timed but do not enter the LIBSVM compatibility check.
 
 ## Rebuild tables and the chart offline
 

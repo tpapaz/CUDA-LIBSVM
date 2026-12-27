@@ -4,7 +4,7 @@
 
 This toolkit comparison and the [original four-size curve](curve.csv) predate the distance and export precision fixes. The [five-way study](../five-way/README.md) and [three-method scaling study](../scaling/README.md) use the updated trainer. Its models store more digits, so use the [new model hashes](../five-way/timings.csv) to check a fresh build.
 
-**Both CUDA builds passed the speed and prediction criteria on both Gisette workloads.** Each beat the optimized CPU in 12 of 12 fresh-process trials per workload. These results cover one RTX A6000 and an eight-core CPU budget. Release approval is pending.
+**Both CUDA builds passed the speed and prediction criteria on both Gisette workloads.** Each beat the optimized CPU in 12 of 12 fresh-process trials per workload. These results cover one RTX A6000 and an eight-core CPU budget.
 
 ## Time from input to saved model
 

@@ -1,16 +1,16 @@
 # Preparing a CUDA-LIBSVM v2 release
 
-**2.0.0-rc.1 is for review.** CUDA 13.5.1 is the primary toolkit and CUDA 12.9 is the compatibility build. The version comes from [VERSION](../VERSION). Release approval, tagging and publication belong to the maintainer.
+CUDA 13.5.1 is the primary toolkit and CUDA 12.9 is the compatibility build. The version comes from [VERSION](../VERSION). Mark release candidates as pre-releases on GitHub.
 
 [Build guide](training.md) · [Binary package instructions](package.md) · [Benchmark evidence](../benchmarks/results/five-way/README.md) · [Figure sources](figures.md) · [Notices](../NOTICE.md)
 
 ## Review record
 
-The [changelog](../CHANGELOG.md) covers the public API, training command and numerical fixes. The source archive includes the tests, plotting code and recorded study inputs. Its SHA-256 identifies the exact snapshot independently of the base revision. Rebuild all binary packages when changing the model writer.
+The [changelog](../CHANGELOG.md) covers the public API, training command and numerical fixes. The source archive includes the tests, plotting code and recorded study inputs. Its SHA-256 identifies the exact snapshot independently of the base revision. Rebuild all binary packages when changing the model writer or scaler.
 
 | Check | Evidence |
 | --- | --- |
-| Numerical precision | [Direct kernel checks](../benchmarks/pilot.cpp) cover nearly equal rows with large coordinates. [CLI regressions](../tests/cli.py) check five-fold scores and predictions after reloading the saved model, including two adjacent doubles. |
+| Numerical precision | [Direct kernel checks](../benchmarks/pilot.cpp) cover nearly equal rows with large coordinates. [CLI regressions](../tests/cli.py) check adjacent doubles after model export. The bundled scaler and predictor must reproduce the [C++ predictions](../tests/api.cpp) for two points on opposite sides of a decision boundary. |
 | Release performance | [Current five-way trials](../benchmarks/results/five-way/README.md#paired-trials) use CUDA 13.5.1. The [earlier toolkit comparison](../benchmarks/results/release/README.md) measured 12.9 and 13.5.1 before the precision changes. |
 | Accuracy and compatibility | [Saved-fold comparison](../benchmarks/results/five-way/README.md#did-the-models-agree). The optimized CPU and CUDA paths match direct LIBSVM on all nine settings. The saved models reproduce 977/1,000 and 981/1,000 correct. |
 | Size dependence | The [scaling study](../benchmarks/results/scaling/README.md) covers 144 runs at eight sizes. CUDA and direct LIBSVM produced identical model files in all 16 workloads. The [optimized CPU model at 5,000 scaled rows](../benchmarks/results/scaling/README.md#prediction-checks) differed in its coefficients. All test labels matched. |
@@ -110,7 +110,7 @@ svm-scale -r automatic.model.range automatic.held > scaled.svm
 svm-predict scaled.svm automatic.model automatic.pred
 ```
 
-Compare the output labels in order to the `p1` column in [prepared-held.csv](../benchmarks/results/phase-05/prepared-held.csv) and [automatic-held.csv](../benchmarks/results/phase-05/automatic-held.csv). Upstream scaling maps 16 unseen features to zero for the automatic workload. The expected scores are 977 and 981 out of 1,000.
+Compare the output labels in order to the `p1` column in [prepared-held.csv](../benchmarks/results/phase-05/prepared-held.csv) and [automatic-held.csv](../benchmarks/results/phase-05/automatic-held.csv). The bundled scaler maps 16 unseen features to zero for the automatic workload. The expected scores are 977 and 981 out of 1,000.
 
 ## Maintainer review
 

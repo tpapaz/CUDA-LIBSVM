@@ -13,16 +13,20 @@ FetchContent_Declare(libsvm
     URL https://codeload.github.com/cjlin1/libsvm/tar.gz/refs/tags/v337
     URL_HASH SHA256=0324bcaccd4daba0c007ab715589aed2d5e81a9a0c55bf04c8e3922d19dc8145)
 FetchContent_MakeAvailable(libsvm)
-# LIBSVM writes feature values with eight significant digits. Match the
-# precision of its coefficients so distinct doubles survive a model reload.
-# Change only the training build's copy. Keep the upstream tools independent.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${libsvm_SOURCE_DIR}/svm.cpp")
-file(READ "${libsvm_SOURCE_DIR}/svm.cpp" libsvm_source)
-string(REPLACE "%d:%.8g " "%d:%.17g " training_source "${libsvm_source}")
-if(training_source STREQUAL libsvm_source)
-    message(FATAL_ERROR "Unexpected LIBSVM support-vector format. Check the pinned version.")
-endif()
-file(CONFIGURE OUTPUT svm_training.cpp CONTENT "${training_source}" @ONLY)
+# Preserve doubles in both model files and scaled prediction inputs. Only
+# change the feature format in build-directory copies of the pinned sources.
+function(libsvm_full_precision source output format)
+    set(input "${libsvm_SOURCE_DIR}/${source}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
+    file(READ "${input}" original)
+    string(REPLACE "%d:${format} " "%d:%.17g " patched "${original}")
+    if(patched STREQUAL original)
+        message(FATAL_ERROR "Unexpected feature format in ${source}. Check the pinned LIBSVM version.")
+    endif()
+    file(CONFIGURE OUTPUT "${output}" CONTENT "${patched}" @ONLY)
+endfunction()
+
+libsvm_full_precision(svm.cpp svm_training.cpp "%.8g")
 # Each CV fit uses a single-threaded solver.
 add_library(training_svm OBJECT "${CMAKE_CURRENT_BINARY_DIR}/svm_training.cpp")
 target_include_directories(training_svm PUBLIC ${libsvm_SOURCE_DIR})
@@ -91,7 +95,9 @@ if(BUILD_TESTING)
                  $<TARGET_FILE:${cli}> $<TARGET_FILE:svm-scale> $<TARGET_FILE:svm-predict>
                  ${CMAKE_CURRENT_SOURCE_DIR}/examples ${backend})
     endfunction()
-    foreach(tool IN ITEMS svm-scale svm-train svm-predict)
+    libsvm_full_precision(svm-scale.c svm_scale.c "%g")
+    add_executable(svm-scale "${CMAKE_CURRENT_BINARY_DIR}/svm_scale.c")
+    foreach(tool IN ITEMS svm-train svm-predict)
         add_executable(${tool} ${libsvm_SOURCE_DIR}/${tool}.c)
         target_link_libraries(${tool} PRIVATE upstream)
     endforeach()
@@ -100,7 +106,7 @@ if(BUILD_TESTING)
         target_compile_definitions(svm-scale PRIVATE _CRT_DECLARE_NONSTDC_NAMES=0)
     endif()
     if(ENABLE_CUDA)
-        # Include the upstream inference tools only in an explicit package install.
+        # Include the inference tools only in an explicit package install.
         install(TARGETS svm-scale svm-predict RUNTIME DESTINATION bin COMPONENT inference EXCLUDE_FROM_ALL)
     endif()
     if(BUILD_PILOT)

@@ -14,7 +14,7 @@ Training stores distances on the GPU and similarity scores in system RAM. For 10
 
 ### Linux
 
-Set `CUDA_ROOT` to the matching toolkit directory. Include its shared libraries and the extracted commands in this shell’s search paths. The review build uses GCC and libgomp.
+Set `CUDA_ROOT` to the matching toolkit directory. Include its shared libraries and the extracted commands in this shell’s search paths. The Linux packages use GCC and libgomp.
 
 ```sh
 export PATH="$PWD/bin:$PATH"
@@ -44,7 +44,7 @@ svm-predict scaled.svm toy.model predictions.txt
 
 Expect `correct=8/12` during tuning. The last command writes the two predictions to `predictions.txt`, first `1` then `-1`.
 
-- **For prediction**, keep `toy.model` and `toy.model.range` together. Apply the saved ranges to new rows with `svm-scale -r` before calling `svm-predict`.
+- **For prediction**, keep `toy.model` and `toy.model.range` together. Use the bundled `svm-scale -r` before calling `svm-predict`. It writes up to 17 significant digits per feature. Other copies of `svm-scale` may round to six and change a label near the decision boundary.
 - **For already prepared data**, omit `--scale minmax` and skip `svm-scale`. Use the same units for training and prediction.
 - **To review the search**, open `toy.model.scores.csv` for the results and `toy.model.folds` for the row assignments. Use a fresh model name for another run. See `cuda-libsvm --help` for options.
 
@@ -70,3 +70,5 @@ cmake --build build --parallel 2
 Both jobs run in one process. Each job learns new ranges, performs a separate search and saves its own model. The second benefits from an initialized CUDA context. The source archive includes the full training guide, benchmark evidence and troubleshooting steps.
 
 The `share/cuda_libsvm` directory contains the project license, third-party notices, LIBSVM copyright, changelog and citation metadata.
+
+If you [report a problem](https://github.com/tpapaz/CUDA-LIBSVM/issues/new), include your operating system, GPU model, the output of `cuda-libsvm --version` and a small example with no private data.

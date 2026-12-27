@@ -127,7 +127,7 @@ Each export requires a new subdirectory under an existing parent. Use a fresh ru
 - **Prepared** uses 4,000 training rows divided by 1,000. Apply the same conversion to any future input. The default search computes distances once and reuses three kernels across the five folds.
 - **Automatic** uses all 6,000 raw training rows. With `--minmax`, each fold fits its own range on the other four folds. Missing entries count as zero. Constant features drop out. Values beyond the training range may fall outside [−1, 1]. Each fold reuses one distance matrix for all nine candidates. Up to three C values run concurrently per gamma.
 
-After selection, `--export` fits an ordinary RBF model on all training rows with upstream LIBSVM. Automatic scaling learns a fresh range on those rows. Keep its `classifier.range` with the model. The report checks all scores and labels, compares CPU and CUDA artifacts, runs the upstream prediction commands and writes three CSVs.
+After selection, `--export` fits an ordinary RBF model on all training rows with upstream LIBSVM. Automatic scaling learns a fresh range on those rows. Keep its `classifier.range` with the model. The report checks all scores and labels, compares CPU and CUDA artifacts, runs the bundled prediction tools and writes three CSVs.
 
 To predict independently with the tools built by CMake, use the matching input format for each model.
 
@@ -159,7 +159,7 @@ python3 ../benchmarks/training_report.py linux run-05 --refits
 python3 ../benchmarks/plot_refits.py run-05
 ```
 
-The [refit comparison](results/refits/README.md) uses one serial baseline and three rounds of A and B per dataset and backend. The report checks validation labels and scores, work counts, exported model and range hashes, and held-out labels. It runs the upstream tools once per distinct set of model and range bytes for each dataset. The optional plot requires Matplotlib.
+The [refit comparison](results/refits/README.md) uses one serial baseline and three rounds of A and B per dataset and backend. The report checks validation labels and scores, work counts, exported model and range hashes, and held-out labels. It runs the bundled prediction tools once per distinct set of model and range bytes for each dataset. The optional plot requires Matplotlib.
 
 ## Reproduce the crossover study
 
@@ -174,7 +174,7 @@ python3 ../benchmarks/plot_crossover.py run-06
 
 The runner sets eight OpenBLAS and OpenMP threads. Match the CPU affinity to one hardware thread per physical performance core. The first run starts in a fresh process. The second keeps the runtime context and rebuilds all data and matrices. Both include model export. For one pair, run `linux/pilot cuda automatic-4000 --minmax --parallel --twice --verify --export pair`. The two models and ranges go into `pair/cold` and `pair/warm`.
 
-This historical schedule uses the 2,000, 4,000 and 6,000-row inputs from the larger set prepared by `--crossover`. At each size, both scaling modes share the same row IDs and folds. Each larger sample contains the smaller one. The report checks work counts, labels, hashes and winners, then runs the upstream prediction tools on the separate 1,000-row holdout for each distinct export. It writes raw timings, paired ratios, scores and accuracy to CSV. The last command requires Matplotlib.
+This historical schedule uses the 2,000, 4,000 and 6,000-row inputs from the larger set prepared by `--crossover`. At each size, both scaling modes share the same row IDs and folds. Each larger sample contains the smaller one. The report checks work counts, labels, hashes and winners, then runs the bundled prediction tools on the separate 1,000-row holdout for each distinct export. It writes raw timings, paired ratios, scores and accuracy to CSV. The last command requires Matplotlib.
 
 ## Inspect one run
 

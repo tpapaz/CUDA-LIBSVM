@@ -10,6 +10,10 @@ int main(int argc, char** argv) try {
     check(argc == 2);
     cuda_libsvm::Settings settings;
     settings.minmax = true;
+    // Same default search and near-boundary inputs as the CLI export test.
+    const auto scaled = cuda_libsvm::train(argv[1], settings);
+    check(scaled.predict({1.5, -0.6857172}) == 1);
+    check(scaled.predict({1.5, -0.6857174}) == -1);
     settings.costs = {8, 2};
     settings.gammas = {0.5, 0.125};
     settings.folds = 3;
