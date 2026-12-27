@@ -4,7 +4,11 @@
 
 The [BSD 3-Clause License](LICENSE) covers original v2 code, documentation and figures. It does not change the terms of the historical implementation, upstream libraries or source datasets. The license and attribution are included for review before publication.
 
-The original project acknowledged support from the EU FP7 projects GLOCAL (FP7-248984) and WeKnowIt (FP7-215453). See the [original research](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b) and [historical documentation](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518). The historical disclaimer is reproduced below.
+## Acknowledgements
+
+The [original CUDA-LIBSVM project](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/README.md#acknowledgements) acknowledged support for the [2011 research](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b).
+
+> This work was supported by the EU FP7 projects GLOCAL (FP7-248984) and WeKnowIt (FP7-215453)
 
 ## Dependencies
 

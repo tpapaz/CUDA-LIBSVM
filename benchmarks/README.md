@@ -1,12 +1,12 @@
 # CUDA-LIBSVM v2 benchmarks
 
-We timed how long it took to choose settings and save a model that distinguishes handwritten 4s from 9s. We checked predictions on 1,000 digits kept out of training. Start with the [six figures](../docs/figures.md) for a visual summary.
+We timed how long it took to choose settings and save a model that distinguishes handwritten 4s from 9s. We checked predictions on 1,000 digits kept out of training. Start with the [figure gallery](../docs/figures.md) for a visual summary.
 
 | Question | Where to look |
 | --- | --- |
 | How much does CUDA help? | The [paired trials](results/five-way/README.md#paired-trials) give the CPU and CUDA versions the same reuse strategy, LIBSVM solver, validation splits and CPU thread budget. The [earlier toolkit comparison](results/release/README.md) tested CUDA 13.5.1 and 12.9. |
 | How does v2 compare with other SVM tools? | The [five-way study](results/five-way/README.md) compares v2 on CUDA 13.5.1 with direct LIBSVM, optimized CPU, ThunderSVM and cuML. Each tool loads data, trains and saves models differently. |
-| When does CPU training win? | The [size study](../docs/figures.md#2-runtime-by-training-size) varies the number of rows. The [startup experiments](results/startup/README.md) explain the cost of starting a new process. |
+| When does CPU training win? | The [scaling study](results/scaling/README.md) compares direct LIBSVM, optimized CPU and CUDA at eight training sizes. The [startup experiments](results/startup/README.md) explain the cost of starting a new process. |
 
 These are separate experiments. Compare times within one study. The optimized CPU version is a benchmark tool. For everyday training, see the [user guide](../docs/training.md).
 
@@ -163,7 +163,7 @@ The [refit comparison](results/refits/README.md) uses one serial baseline and th
 
 ## Reproduce the crossover study
 
-The [crossover study](results/crossover/README.md) measures the default kernel refit in fresh and warmed processes. Run the following from `build` with the Linux test build and original UCI archive. Allow about 3 GB for datasets, logs and model files. On shared hardware use a local monitoring launcher via `--prefix` after the measurement arguments and apply resource limits to the report as well.
+The [historical crossover study](results/crossover/README.md) measures the default kernel refit in fresh and warmed processes. For the three-method comparison on the current trainer, follow the [scaling protocol](results/scaling/README.md#reproduction). To repeat the historical two-method design, run the following from `build` with the Linux test build and original UCI archive. Allow about 3 GB for datasets, logs and model files. On shared hardware use a local monitoring launcher via `--prefix` after the measurement arguments and apply resource limits to the report as well.
 
 ```sh
 python3 ../benchmarks/prepare.py --gisette gisette.zip --crossover
@@ -174,7 +174,7 @@ python3 ../benchmarks/plot_crossover.py run-06
 
 The runner sets eight OpenBLAS and OpenMP threads. Match the CPU affinity to one hardware thread per physical performance core. The first run starts in a fresh process. The second keeps the runtime context and rebuilds all data and matrices. Both include model export. For one pair, run `linux/pilot cuda automatic-4000 --minmax --parallel --twice --verify --export pair`. The two models and ranges go into `pair/cold` and `pair/warm`.
 
-The six training inputs share the same row IDs and folds at each size. Each larger sample contains the smaller one. The report checks work counts, labels, hashes and winners, then runs the upstream prediction tools on the separate 1,000-row holdout for each distinct export. It writes raw timings, paired ratios, scores and accuracy to CSV. The last command requires Matplotlib.
+This historical schedule uses the 2,000, 4,000 and 6,000-row inputs from the larger set prepared by `--crossover`. At each size, both scaling modes share the same row IDs and folds. Each larger sample contains the smaller one. The report checks work counts, labels, hashes and winners, then runs the upstream prediction tools on the separate 1,000-row holdout for each distinct export. It writes raw timings, paired ratios, scores and accuracy to CSV. The last command requires Matplotlib.
 
 ## Inspect one run
 

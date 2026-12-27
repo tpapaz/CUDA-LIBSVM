@@ -1,10 +1,14 @@
-"""Recheck the recorded trials and render the release comparison offline."""
+"""Validate the recorded trials and rebuild comparison tables offline."""
 import csv
+import math
 from collections import defaultdict
 from statistics import median
 
+from measure_crossover import THREADS, schedule as scaling_schedule
 from study import GPU, METHODS, PRIMARY, schedule
 from study_collect import write
+
+CANDIDATES = [(c, 2.**g) for g in (-15, -13, -11) for c in (.5, 2, 8)]
 
 
 def read(path):
@@ -24,7 +28,6 @@ def validate(timings, folder):
     runs = read(timings)
     if list(map(key, runs)) != [*schedule(True), *schedule(False)]:
         raise ValueError("incomplete or reordered study")
-    grid = [(c, 2.**g) for g in (-15, -13, -11) for c in (.5, 2, 8)]
     scores = defaultdict(list)
     for row in read(folder / "scores.csv"):
         scores[key(row)].append(row)
@@ -45,7 +48,7 @@ def validate(timings, folder):
             best = min(candidates, key=lambda a: (-int(a["correct"]), float(a["C"]), float(a["gamma"])))
             if r["method"] == "cuda":
                 r["export_errors"] = sum(row[r["api"]] != row[r["held"]] for row in held)
-            if ([(float(a["C"]), float(a["gamma"])) for a in candidates] != grid
+            if ([(float(a["C"]), float(a["gamma"])) for a in candidates] != CANDIDATES
                     or any(correct(cv, a["cv"]) != int(a["correct"]) for a in candidates)
                     or (r["C"], r["gamma"], r["cv_correct"]) != (best["C"], best["gamma"], best["correct"])
                     or correct(held, r["held"]) != int(r["held_correct"])
@@ -63,6 +66,44 @@ def validate(timings, folder):
             {(2.**c, 2.**g) for c in range(-5, 16, 2) for g in range(3, -16, -2)}):
         raise ValueError("original grid mismatch")
     return runs, scores
+
+
+def scaling_times(folder):
+    """Keep the three methods paired by round and verify the evidence behind each point."""
+    times, exports, validation = defaultdict(list), {}, {}
+    for row, expected in zip(read(folder / "timings.csv"), scaling_schedule(True), strict=True):
+        _, n, mode, method = expected
+        seconds = float(row["input_to_model"])
+        model = row["model_sha256"]
+        checks = row["range_sha256"], row["cv_sha256"]
+        if ((int(row["round"]), int(row["n"]), row["dataset"], row["backend"]) != expected
+                or int(row["threads"]) != THREADS or row["state"] != "cold" or int(row["d"]) != 5000
+                or not 0 < seconds < math.inf or not model or not checks[1]
+                or bool(checks[0]) != (mode == "automatic")
+                or exports.setdefault((mode, n, method), model) != model
+                or validation.setdefault((mode, n), checks) != checks):
+            raise ValueError(f"invalid scaling trial {expected}")
+        times[mode, n, method].append(seconds)
+    held = read(folder / "accuracy.csv")
+    scores = read(folder / "scores.csv")
+    models = {(mode, n, h) for (mode, n, _), h in exports.items()}
+    if (len(held) != len(models) or len(scores) != len(validation) * (len(CANDIDATES) + 1)
+            or {(r["dataset"], int(r["n"]), r["model_sha256"]) for r in held} != models):
+        raise ValueError("incomplete scaling evidence")
+    for mode, n in validation:
+        predictions = {(r["held_correct"], r["held_sha256"]) for r in held
+                       if r["dataset"] == mode and int(r["n"]) == n}
+        if len(predictions) != 1:
+            raise ValueError(f"inconsistent test predictions for {mode}, {n} rows")
+        correct, digest = predictions.pop()
+        *grid, best = [r for r in scores if r["dataset"] == mode and int(r["n"]) == n]
+        winner = min(grid, key=lambda r: (-int(r["correct"]), float(r["C"]), float(r["gamma"])))
+        if (not digest or not 0 <= int(correct) <= 1000
+                or [(float(r["C"]), float(r["gamma"])) for r in grid] != CANDIDATES
+                or any(r["result"] != "candidate" or not 0 <= int(r["correct"]) <= n for r in grid)
+                or best != {**winner, "result": "best"}):
+            raise ValueError(f"invalid scaling scores for {mode}, {n} rows")
+    return times
 
 
 def report(timings, evidence, folder):
@@ -100,41 +141,4 @@ def report(timings, evidence, folder):
           "max_total max_ram_mib max_gpu_mib held_min held_max max_cv_delta_vs_reference").split(), summary)
     write(folder / "pairs.csv", "dataset trial first cpu cuda ratio".split(), pairs)
     write(folder / "release.csv", "dataset wins median second second_last min max quality result".split(), gates)
-    plot(folder, pairs, gates)
-
-
-def plot(folder, pairs, gates):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.ticker import StrMethodFormatter
-
-    ink, muted = "#172F46", "#465F72"
-    fig, axes = plt.subplots(1, 2, figsize=(11, 5.7), sharey=True)
-    fig.subplots_adjust(left=.085, right=.97, top=.71, bottom=.23, wspace=.10)
-    fig.text(.035, .906, "Does CUDA shorten the time to a saved model?", size=20, color=ink, weight="bold")
-    fig.text(.036, .844, "Gisette    /    5,000 features    /    8 CPU threads    /    One fresh process per measurement",
-             size=11, color=muted)
-    for ax, gate, title, color in zip(axes, gates, ("4,000 prepared", "6,000 with fold scaling"),
-                                      ("#315C87", "#007669")):
-        name, wins, ratio = gate[:3]
-        values = [p[-1] for p in pairs if p[0] == name]
-        ax.set_title(f"{title}     ·     {ratio:.2f}× median", loc="left", size=13, weight="bold", color=ink, pad=13)
-        ax.set_xlim(.4, 12.6)
-        ax.set_xticks(range(1, 13))
-        ax.set_xlabel(f"Trial pair     /     {wins} of 12 CUDA wins", color=ink, labelpad=10)
-        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:.1f}×"))
-        ax.spines[:].set_visible(False)
-        ax.tick_params(length=0, pad=6, colors=muted)
-        ax.grid(axis="y", color="#E5ECF1")
-        ax.set_axisbelow(True)
-        ax.axhline(1., color=ink, lw=1.2)
-        ax.axhline(1.2, color="#AA5515", ls="--", lw=1.5)
-        ax.axhline(ratio, color=color, lw=1.2, alpha=.55)
-        ax.scatter(range(1, 13), values, color=color, s=46, edgecolor="white", zorder=3)
-    values = [p[-1] for p in pairs]
-    axes[0].set_ylim(min(.8, min(values)-.08), max(1.35, max(values)+.08))
-    fig.text(.036, .085, "Each dot shows CPU time divided by CUDA time. Above 1× CUDA is faster.", color=ink, size=11)
-    fig.text(.036, .034, "Both workloads must reach a median of 1.20× (dashed line) and at least 11 CUDA wins.", color=muted, size=10)
-    fig.savefig(folder / "paired.png", dpi=160, metadata={"Software": None})
-    plt.close(fig)
+    return pairs, gates

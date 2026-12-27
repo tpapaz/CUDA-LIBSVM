@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 SEED = 42
-CURVE_SIZES = (1000, 2000, 4000, 6000)
+CURVE_SIZES = (500, 1000, 1500, 2000, 3000, 4000, 5000, 6000)
 GISETTE_SHA = "430bb631b3e494659f13763c117f06f5aa8a269b0d8e13ccf5b71d95303f3808"
 
 

@@ -2,7 +2,7 @@
 
 CUDA-LIBSVM tunes and trains a support vector machine (SVM) in one command. Give it labelled rows of numbers. It uses an NVIDIA GPU to compare the rows and saves a standard [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) model that can predict labels on a CPU-only machine.
 
-**2.0.0-rc.1 is under review.** [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Six figures](docs/figures.md)
+**2.0.0-rc.1 is under review.** [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Figures](docs/figures.md)
 
 ## Why we rebuilt it
 
@@ -52,32 +52,46 @@ Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `
 
 ## Where CUDA helps
 
-Like the video shots in our first study, each example in [Gisette](https://archive.ics.uci.edu/dataset/170/gisette) has thousands of measurements. The task is to tell handwritten **4s from 9s** using 5,000 features per digit.
+Our original video study asked how training time changed as we added more shots. We repeated that comparison on [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), a public dataset of handwritten **4s and 9s**. Each digit has 5,000 features. We timed everything from reading the training file to saving the winning model.
 
-How long does it take to go from a file of training examples to a saved model? We gave each tool the same nine settings and five validation splits. We ran one job at a time on eight Intel Core i9-14900K cores and used a single RTX A6000 for GPU work.
+We used one RTX A6000 and up to eight Intel Core i9-14900K cores. Each method tried the same nine settings on the same five validation splits. **Prepared** means we divided all values by 1,000. **Automatic scaling** means each split learned its own scale from its training rows.
 
-| SVM workflow | Runs per workload | 4,000 prepared rows | 6,000 rows with automatic scaling |
-| --- | ---: | ---: | ---: |
-| LIBSVM 3.37, direct RBF | 1 | 132.812 s | 616.795 s |
-| Optimized CPU with reuse | 12 | 1.493 s | 13.603 s |
-| CUDA-LIBSVM v2, CUDA 13.5.1 | 12 | **1.114 s** | **8.397 s** |
-| NVIDIA cuML 25.10 | 3 | 18.247 s | 27.680 s |
-| ThunderSVM | 3 | 27.138 s | 38.693 s |
+### How much time does v2 save?
 
-**All five methods made the same predictions** on the 1,000 unseen digits within each workload. They got 977 right in the first test and 981 in the second. Both the training size and scaling changed.
+On 6,000 prepared rows, direct LIBSVM took **267.23 seconds** and CUDA-LIBSVM v2 took **2.07 seconds**. With automatic scaling the same rows took **611.04 seconds** and **8.29 seconds** respectively. These are medians of three fresh runs. The tenfold steps on the time axis keep both curves visible.
 
-Much of the time saving comes from reusing distances, even on a CPU. To measure what the GPU adds, we compared the two versions that use the same reuse strategy and LIBSVM solver. CUDA finished first in all 12 trials on each workload. The median paired speedup was **1.34×** on prepared data and **1.62×** with automatic scaling.
+![CUDA-LIBSVM v2 finished ahead of direct LIBSVM at all eight measured sizes from 500 to 6,000 rows, with and without automatic scaling.](docs/figures/overall.svg)
 
-Times are medians, except for the single direct LIBSVM run. The cuML and ThunderSVM scripts train a fresh model for each setting and split. Their solvers, precision and file formats differ. See the [five-way results and raw timings](benchmarks/results/five-way/README.md) for what each run includes.
+### How much does the GPU add?
 
-GPU startup still matters for small datasets. In an [earlier size study](docs/figures.md#2-runtime-by-training-size), the CPU finished first on 1,000 prepared rows.
+Much of that improvement comes from reusing calculations. To measure what the GPU adds, we gave an optimized CPU version the same reuse strategy and LIBSVM solver. At 6,000 rows, that brought the CPU times down to **2.89 seconds** and **13.59 seconds**.
 
-![The CPU leads at 1,000 prepared rows and CUDA at the three larger sizes.](docs/figures/runtime.svg)
+![With reuse on both sides, the first measured CUDA lead came at 1,500 prepared rows and 1,000 automatically scaled rows.](docs/figures/runtime.svg)
+
+On small jobs, starting CUDA can take longer than the work it saves. The first tested size where CUDA beat the optimized CPU was **1,500 prepared rows** or **1,000 rows with automatic scaling**. The crossover depends on the hardware and data. See the [scaling study](benchmarks/results/scaling/README.md#measurements) for all 144 timings.
+
+At every size and in both modes, all three methods agreed on all 1,000 test labels. The CUDA and direct LIBSVM models matched byte for byte. One optimized CPU model had [slightly different coefficients](benchmarks/results/scaling/README.md#prediction-checks).
+
+### How does v2 compare with other SVM tools?
+
+In a [separate five-way test](benchmarks/results/five-way/README.md), we used 4,000 prepared rows and 6,000 automatically scaled rows. CUDA finished ahead of the optimized CPU in all 12 pairs on each workload. The median paired speedups were **1.34×** and **1.62×** respectively.
+
+![Time to a saved model on 4,000 prepared and 6,000 automatically scaled rows. CUDA-LIBSVM took 1.114 and 8.397 seconds, compared with 1.493 and 13.603 seconds for the optimized CPU.](docs/figures/comparison.svg)
+
+**All five methods made the same predictions** on the 1,000 unseen digits within each workload. They got 977 right in the first test and 981 in the second. Both training size and scaling changed.
+
+The cuML and ThunderSVM scripts fit a fresh model for each setting and split. Their solvers, precision and export formats differ. The [timing table and protocol](benchmarks/results/five-way/README.md#time-to-a-saved-model) describe what each measurement includes.
 
 ## Research and history
 
 Please cite [A. Athanasopoulos, A. Dimou, V. Mezaris and I. Kompatsiaris, *GPU Acceleration for Support Vector Machines*](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), WIAMIS 2011, Delft, and identify the software version used.
 
-Original v2 code and documentation use the [BSD 3-Clause License](LICENSE). The [v1.2 source](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) preserves the original instructions, acknowledgements and disclaimer.
+Original v2 code and documentation use the [BSD 3-Clause License](LICENSE). The [v1.2 source](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) preserves the original code, instructions and disclaimer.
 
 [Citation metadata](CITATION.cff) · [Changelog](CHANGELOG.md) · [Software and data notices](NOTICE.md) · [Release guide](docs/release.md)
+
+### Acknowledgements
+
+From the [original CUDA-LIBSVM project](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/README.md#acknowledgements)
+
+> This work was supported by the EU FP7 projects GLOCAL (FP7-248984) and WeKnowIt (FP7-215453)

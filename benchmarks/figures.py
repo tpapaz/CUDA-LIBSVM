@@ -1,59 +1,55 @@
-"""Rebuild the six v2 figures from checked-in observations. No GPU is required."""
+"""Rebuild the v2 gallery from checked-in observations. No GPU is required."""
 import math
 from statistics import median
 
 import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch, Rectangle
-from matplotlib.ticker import MaxNLocator, StrMethodFormatter
+from matplotlib.ticker import MaxNLocator, NullLocator, StrMethodFormatter
 
-from measure_crossover import pairs
 from prepare import CURVE_SIZES
 from startup import PASSES, schedule
 from study import BASE, FIVE_WAY, PRIMARY
-from study_report import read, validate
+from study_report import read, scaling_times, validate
 
-INK, DIM, GRID = "#122e42", "#455f70", "#dbe6ea"
-CPU, GPU, OTHER = "#345f9a", "#007869", "#8095a6"
+INK, DIM, GRID = "#20252a", "#4d565d", "#dfe3e6"
+CPU, GPU, OTHER = "#41474c", "#00746a", "#90999e"
 LABELS = ("4,000 prepared rows", "6,000 scaled rows")
+METHODS = {"cuda": "CUDA-LIBSVM v2", "cpu": "Optimized CPU", "cuml": "NVIDIA cuML",
+           "thunder": "ThunderSVM", "reference": "LIBSVM 3.37"}
 RELEASE = BASE.parent / "release"
 
 
-def page(number, title, note):
-    fig = plt.figure(figsize=(11, 5.65), facecolor="white")
+def page(title, note, height=4.5):
+    fig = plt.figure(figsize=(10, height), facecolor="white")
     fig.set_label(title)
-    fig.text(.04, .925, f"CUDA-LIBSVM    /    {number:02d}", color=GPU, weight="bold", size=11)
-    fig.text(.96, .925, "RBF C-SVC" if number == 1 else "GISETTE     /     5,000 FEATURES",
-             ha="right", color=DIM, size=10, weight="bold")
-    fig.text(.04, .818, title, color=INK, size=19, weight="bold")
-    fig.add_artist(Line2D([.04, .96], [.125, .125], color=GRID, lw=1))
-    fig.text(.04, .054, note, color=DIM, size=10)
+    fig.text(.04, .895, title, color=INK, size=16, weight="bold")
+    fig.text(.04, .82, note, color=DIM, size=10.4)
     return fig
 
 
-def panels(fig, titles=LABELS, left=.10, top=.66, bottom=.26, gap=.11):
+def panels(fig, titles=LABELS, left=.10, right=.955, top=.635, bottom=.17, gap=.11):
     axes = fig.subplots(1, 2)
-    fig.subplots_adjust(left=left, right=.955, top=top, bottom=bottom, wspace=gap / .39)
+    fig.subplots_adjust(left=left, right=right, top=top, bottom=bottom, wspace=2 * gap / (right - left - gap))
     for ax, title in zip(axes, titles):
-        ax.set_title(title, loc="left", size=12, weight="bold", color=INK, pad=12)
+        ax.set_title(title, loc="left", size=11.5, weight="bold", color=INK, pad=12)
         ax.spines[:].set_visible(False)
-        ax.tick_params(length=0, pad=7, colors=DIM, labelsize=10)
+        ax.tick_params(length=0, pad=6, colors=DIM, labelsize=9.8)
         ax.set_axisbelow(True)
     return axes
 
 
 def workflow():
-    fig = page(1, "From training rows to a LIBSVM model",
-               "Prepared data uses one distance matrix. Automatic scaling uses one per fold and a fresh one for refitting.")
+    fig = page("From training rows to a LIBSVM model",
+               "The GPU computes similarities. The CPU compares settings and fits the final model.", height=4.65)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set(xlim=(0, 1), ylim=(0, 1))
     ax.set_axis_off()
 
     def box(x, y, kind, title, lines, color, background):
         ax.add_patch(Rectangle((x, y), .205, .252, facecolor=background))
-        ax.add_line(Line2D([x, x+.205], [y+.252]*2, color=color, lw=2.2))
+        ax.plot([x, x+.205], [y+.252]*2, color=color, lw=2.2)
         ax.text(x+.014, y+.197, kind, color=color, size=9.4, weight="bold")
         ax.text(x+.014, y+.144, title, color=INK, size=12, weight="bold")
         ax.text(x+.014, y+.103, lines, color=INK, size=10, va="top", linespacing=1.36)
@@ -61,15 +57,15 @@ def workflow():
     def arrow(a, b):
         ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=13, lw=1.45, color=DIM))
 
-    host = CPU, "#edf3fb"
-    device = GPU, "#e5f5f0"
-    box(.04, .49, "CPU   /   INPUT", "Read the data", "Assign folds and fit\noptional scale ranges.", *host)
-    box(.04, .166, "CUDA   /   STARTUP", "Initialize CUDA", "Use the caller’s device\nwhile the reader runs.", *device)
-    box(.278, .166, "GPU   /   DISTANCES", "Compute once", "Keep squared distances\non the device.", *device)
-    box(.516, .166, "GPU   /   RBF", "Vary gamma", "Build kernel rows and\ntransfer them in blocks.", *device)
-    box(.516, .49, "CPU   /   SEARCH", "Compare costs", "Reuse the kernel for\neach value of C.", *host)
-    box(.754, .49, "CPU   /   TRAINING", "Refit the winner", "Use all training rows\nand the selected C, γ.", *host)
-    box(.754, .166, "OUTPUT", "Save the model", "Write scores, folds and\nan optional range file.", DIM, "#eff2f4")
+    host = CPU, "#f1f3f4"
+    device = GPU, "#e7f4f1"
+    box(.04, .49, "CPU", "Read the data", "Assign folds and fit\noptional scale ranges.", *host)
+    box(.04, .166, "GPU", "Start CUDA", "Initialize the device\nwhile reading data.", *device)
+    box(.278, .166, "GPU", "Find distances", "Reuse each table while\ninputs stay fixed.", *device)
+    box(.516, .166, "GPU", "Vary gamma", "Build kernel rows and\nsend them in blocks.", *device)
+    box(.516, .49, "CPU", "Compare costs", "Reuse the kernel for\neach value of C.", *host)
+    box(.754, .49, "CPU", "Refit the winner", "Fit on all training rows\nwith the best C and γ.", *host)
+    box(.754, .166, "CPU", "Save the model", "Write scores, folds and\nan optional range file.", *host)
     ax.plot([.245, .38], [.616, .616], color=DIM, lw=1.45)
     ax.text(.316, .647, "Upload", ha="center", size=10.4, weight="bold", color=DIM)
     arrow((.38, .62), (.38, .422))
@@ -78,40 +74,112 @@ def workflow():
     arrow((.619, .418), (.619, .49))
     arrow((.721, .616), (.754, .616))
     arrow((.856, .49), (.856, .42))
+    fig.text(.04, .065, "Prepared features need one distance table. Automatic scaling needs one per fold and one for the final fit.",
+             color=DIM, size=10)
     return fig
 
 
-def runtime():
-    rows = read(RELEASE / "curve.csv")
-    if [(int(r["round"]), int(r["n"]), r["dataset"], r["backend"]) for r in rows] != list(pairs(CURVE_SIZES)):
-        raise ValueError("unexpected runtime curve schedule")
-    fig = page(2, "Time to a saved model by training size",
-               "RTX A6000 and eight CPU cores. Points show three-run medians. Whiskers span the minimum and maximum.")
-    axes = panels(fig, ("Prepared features", "Fold-specific scaling"), bottom=.275)
+def runtime(times, baseline):
+    direct = baseline == "reference"
+    title = "Direct LIBSVM and CUDA-LIBSVM v2" if direct else "What CUDA adds when both versions reuse distances"
+    note = ("Each step up the time axis means ten times as long." if direct
+            else "The CUDA times include startup and data transfers.")
+    fig = page(title, f"Time from input to saved model on Gisette. {note}", height=4.75)
+    axes = panels(fig, ("Prepared features", "Automatic scaling"), left=.09, right=.83,
+                  gap=.195, bottom=.22)
     for name, ax in zip(PRIMARY, axes):
-        for backend, label, color, shape in (("cpu", "Optimized CPU", CPU, "o"), ("cuda", "CUDA 13.5.1", GPU, "s")):
-            runs = [[float(r["input_to_model"]) for r in rows
-                     if (r["dataset"], r["backend"], int(r["n"])) == (name, backend, n)] for n in CURVE_SIZES]
-            if any(not (0 < x < math.inf) for sample in runs for x in sample):
-                raise ValueError("invalid input-to-model time")
-            mid = list(map(median, runs))
+        medians = {}
+        for method, color, shape in ((baseline, CPU, "o"), ("cuda", GPU, "s")):
+            runs = [times[name, n, method] for n in CURVE_SIZES]
+            mid = medians[method] = list(map(median, runs))
             ax.errorbar(CURVE_SIZES, mid, yerr=[[v-min(s) for s, v in zip(runs, mid)],
                                                  [max(s)-v for s, v in zip(runs, mid)]],
-                        color=color, fmt=shape+"-", lw=2.1, ms=6, capsize=4, label=label)
-        ax.set_xticks(CURVE_SIZES, [f"{n:,}" for n in CURVE_SIZES])
+                        color=color, fmt=shape+"-", lw=2, ms=6 if method == baseline else 5,
+                        mfc="white" if method == baseline else color, mew=1.3, elinewidth=1, capsize=3)
+            for label, offset, weight in ((METHODS[method], 4, "bold"), (f"{mid[-1]:.2f} s", -9, "normal")):
+                ax.annotate(label, (CURVE_SIZES[-1], mid[-1]), xytext=(9, offset), textcoords="offset points",
+                            va="center", color=color, weight=weight, size=9.6)
+        ax.set_xticks([500, 2000, 4000, 6000], ["500", "2,000", "4,000", "6,000"])
+        ax.set_xlim(250, 6150)
         ax.set_xlabel("Training rows", color=INK, labelpad=6)
-        ax.set_ylabel("Seconds", color=INK, labelpad=6)
-        ax.yaxis.set_major_locator(MaxNLocator(5))
-        ax.set_ylim(bottom=0)
-        ax.grid(axis="y", color=GRID)
-        ax.legend(loc="upper left", frameon=False, labelcolor=INK, fontsize=10)
+        if direct:
+            ax.set_yscale("log")
+            ax.set_yticks([.1, 1, 10, 100, 1000], ["0.1", "1", "10", "100", "1,000"])
+            ax.yaxis.set_minor_locator(NullLocator())
+            ax.set_ylim(.09, 1200)
+        else:
+            ax.yaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 3, 5, 10]))
+            ax.set_ylim(bottom=0, top=ax.get_ylim()[1] * 1.06)
+            for n, cpu, cuda in zip(CURVE_SIZES, medians["cpu"], medians["cuda"]):
+                if cuda < cpu:
+                    ax.annotate(f"First CUDA lead\nat {n:,} rows", (n, cuda), xytext=(.04, .76),
+                                textcoords="axes fraction", va="center", color=DIM, size=9.6,
+                                arrowprops=dict(arrowstyle="-", color=DIM, lw=.8, shrinkB=8))
+                    break
+        ax.grid(axis="y", color=GRID, lw=.8)
+    axes[0].set_ylabel("Seconds (log scale)" if direct else "Seconds", color=INK, labelpad=5)
+    fig.text(.04, .048, "Points show three-run medians. Whiskers span the full range. Eight CPU cores and one RTX A6000 were available.",
+             color=DIM, size=9.4)
     return fig
+
+
+def comparison(runs):
+    fig = page("Time to tune and save a model on Gisette",
+               "Nine settings, five folds. The dots show median times. Direct LIBSVM ran once per workload.")
+    axes = panels(fig, left=.216, right=.875, gap=.13)
+    for name, ax in zip(PRIMARY, axes):
+        labels = []
+        for i, method in enumerate(METHODS):
+            group = [float(r["total"]) for r in runs if r["dataset"] == name and r["method"] == method]
+            labels.append(f"{METHODS[method]}  ({len(group)})")
+            value = median(group)
+            color = GPU if method == "cuda" else CPU
+            ax.hlines(i, min(group), max(group), color=color, lw=2)
+            ax.plot(value, i, "s" if method == "cuda" else "o", ms=6.5, color=color,
+                    mfc=color if method == "cuda" else "white", mew=1.4)
+            ax.text(1.31, i, f"{value:.3f} s", transform=ax.get_yaxis_transform(), ha="right", va="center",
+                    weight="bold" if method == "cuda" else "normal", color=color, size=10)
+        ax.set_yticks(range(len(labels)), labels)
+        ax.set_ylim(len(labels)-.5, -.5)
+        ax.set_xscale("log")
+        ax.set_xlim(.8, 1100)
+        ax.set_xticks([1, 10, 100, 1000], ["1", "10", "100", "1,000"])
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.grid(axis="x", color=GRID, lw=.75)
+        ax.grid(axis="y", color=GRID, lw=.55)
+        ax.set_xlabel("Seconds (log scale)", color=INK, labelpad=6)
+    fig.text(.04, .672, "Method (runs)", color=INK, weight="bold", size=10)
+    axes[1].tick_params(labelleft=False)
+    return fig
+
+
+def paired_plot(folder, pairs, gates):
+    fig = page("CUDA speedup over the optimized CPU",
+               "Each dot compares two fresh runs. Above 1×, CUDA finished first. The dashed line marks the 1.20× target.")
+    ratios = [p[-1] for p in pairs]
+    limits = min(.8, min(ratios)-.08), max(1.35, max(ratios)+.08)
+    for ax, gate in zip(panels(fig, left=.09, right=.935, gap=.12), gates):
+        name, wins, ratio = gate[:3]
+        values = [p[-1] for p in pairs if p[0] == name]
+        ax.set_xlim(.4, 12.6)
+        ax.set_ylim(*limits)
+        ax.set_xticks(range(1, 13))
+        ax.set_xlabel(f"Trial pair   ({wins} of 12 CUDA wins)", color=INK, labelpad=8)
+        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:.1f}×"))
+        ax.grid(axis="y", color=GRID)
+        ax.axhline(1., color=CPU, lw=1.2)
+        ax.axhline(1.2, color=CPU, ls="--", lw=1.1)
+        ax.axhline(ratio, color=GPU, lw=1.1)
+        ax.set_title(f"{ratio:.2f}× median", loc="right", size=10, color=GPU, weight="bold", pad=12)
+        ax.scatter(range(1, 13), values, color=GPU, s=42, edgecolor="white", zorder=3)
+    fig.savefig(folder / "paired.png", dpi=160, metadata={"Software": None})
+    plt.close(fig)
 
 
 def breakdown(runs):
-    fig = page(3, "Time saved by kernel reuse and GPU computation",
-               "The rebuild control ran once. Reuse bars show 12-run medians and ranges. Scheduling also differs in the control.")
-    for name, ax in zip(PRIMARY, panels(fig, left=.157, gap=.165, bottom=.29)):
+    fig = page("Recomputing or reusing distances and kernels",
+               "CPU rebuild ran once with a different schedule. The other bars show medians and ranges from 12 runs.")
+    for name, ax in zip(PRIMARY, panels(fig, left=.16, gap=.165, bottom=.19)):
         groups = [[float(r["total"]) for r in runs if r["dataset"] == name and r["method"] == method]
                   for method in ("cpu-repeat", "cpu", "cuda")]
         control, = groups[0]
@@ -122,20 +190,19 @@ def breakdown(runs):
                 ax.errorbar(v, i, xerr=[[v-min(group)], [max(group)-v]], color=INK, capsize=4, lw=1.3)
             ax.text(max(group) + control*.035, i, f"{v:.2f} s", va="center", size=10.5, color=INK, weight="bold")
         ax.set_yticks(range(3), ["CPU rebuild", "CPU reuse", "CUDA reuse"], color=INK)
-        ax.set_xlim(0, control * 1.32)
+        ax.set_xlim(0, control * 1.35)
         ax.set_ylim(2.5, -.5)
         ax.xaxis.set_major_locator(MaxNLocator(5))
         ax.grid(axis="x", color=GRID)
-        ax.set_xlabel(f"Saved {values[0]-values[1]:.2f} s with reuse, then {values[1]-values[2]:.2f} s with CUDA",
-                      size=10, color=INK, labelpad=10)
+        ax.set_xlabel("Seconds to a saved model", color=INK, labelpad=7)
     return fig
 
 
 def heatmap(scores):
-    fig = page(4, "Cross-validation accuracy across the search grid",
-               "Five fixed folds. Each cell counts all validation rows once. The outlined cell is the selected candidate.")
-    axes = panels(fig, left=.092, top=.676, bottom=.263)
-    color = mpl.colors.LinearSegmentedColormap.from_list("accuracy", ["#ecf6f7", "#90cfc2", "#00564e"])
+    fig = page("Validation accuracy for nine settings",
+               "Every row takes one turn in validation. The outline marks the highest score across all five folds.")
+    axes = panels(fig, left=.092)
+    color = mpl.colors.LinearSegmentedColormap.from_list("accuracy", ["#e7f4f1", "#8dc7be", "#003931"])
     for name, n, ax in zip(PRIMARY, (4000, 6000), axes):
         candidates = scores[name, "reference", 1]
         values = {(float(r["C"]), float(r["gamma"])): 100*int(r["correct"])/n for r in candidates}
@@ -149,7 +216,7 @@ def heatmap(scores):
                 ax.text(j+.5, i+.5, f"{math.floor(pct*100+.5)/100:.2f}%", color="white" if fill[1]<.59 else INK,
                         va="center", ha="center", weight="bold", size=12)
                 if key == winner:
-                    ax.add_patch(Rectangle((j+.045, i+.06), .91, .88, fill=False, lw=2.7, edgecolor="#ffbd56"))
+                    ax.add_patch(Rectangle((j+.045, i+.06), .91, .88, fill=False, lw=2, edgecolor="white"))
         ax.set(xlim=(0, 3), ylim=(3, 0))
         ax.set_xticks([.5, 1.5, 2.5], ["2⁻¹⁵", "2⁻¹³", "2⁻¹¹"])
         ax.set_yticks([.5, 1.5, 2.5], ["8", "2", "0.5"])
@@ -159,9 +226,9 @@ def heatmap(scores):
 
 
 def memory(samples):
-    fig = page(5, "Peak memory during paired training jobs",
-               "12 processes per build and workload. Bars show the highest observed peak. Sampling every 25 ms can miss brief peaks.")
-    axes = panels(fig, bottom=.242)
+    fig = page("Peak memory during paired training jobs",
+               "Bars show the highest peak across 12 processes. Sampling every 25 ms can miss brief peaks.")
+    axes = panels(fig, bottom=.14)
     for name, ax in zip(PRIMARY, axes):
         for i, variant in enumerate(("cpu", "12-overlap", "13-overlap")):
             for offset, label, metric, color in ((-.18, "Host RAM", "ram_kib", CPU), (.18, "GPU memory", "gpu_kib", GPU)):
@@ -169,13 +236,15 @@ def memory(samples):
                 x, peak = i+offset, max(values)
                 ax.bar(x, peak, color=color, width=.33, label=label if i == 0 else None)
                 ax.text(x, peak+54, f"{peak:,.0f}", ha="center", color=INK, size=9.6, weight="bold")
-                ax.vlines(x, min(values), peak, colors=INK, lw=2)
+                ax.vlines(x, min(values), peak, colors="white", lw=1.5)
         ax.set_xticks(range(3), ["CPU", "CUDA 12.9", "CUDA 13.5.1"])
         ax.set_ylim(0, 2130)
         ax.set_yticks(range(0, 2001, 500))
+        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
         ax.set_ylabel("MiB", color=INK)
         ax.grid(axis="y", color=GRID)
-    axes[1].legend(loc="upper right", bbox_to_anchor=(1, 1.335), ncol=2, frameon=False, labelcolor=INK, fontsize=10)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper right", bbox_to_anchor=(.97, .963),
+               ncol=2, frameon=False, labelcolor=INK, fontsize=10)
     return fig
 
 
@@ -187,23 +256,22 @@ def wilson(p, n):
 
 
 def accuracy(runs):
-    fig = page(6, "Held-out accuracy across five implementations",
-               "The same 1,000 unseen rows were used for each model. Lines show 95% Wilson intervals for the proportion correct.")
-    methods = ["reference", "cpu", "cuda", "thunder", "cuml"]
-    axes = panels(fig, left=.185, bottom=.257, gap=.075)
+    fig = page("Accuracy on 1,000 unseen digits",
+               "Each model predicts the same test set. Lines show 95% Wilson intervals for the proportion correct.")
+    axes = panels(fig, left=.19, gap=.075)
     for name, ax in zip(PRIMARY, axes):
-        for i, method in enumerate(methods):
+        for i, method in enumerate(METHODS):
             group = [r for r in runs if r["dataset"] == name and r["method"] == method]
             successes, = {int(r["held_correct"]) for r in group}
             pct = successes / 1000
             low, high = wilson(pct, 1000)
-            color = GPU if method == "cuda" else CPU if method == "cpu" else DIM
+            color = GPU if method == "cuda" else CPU
             ax.hlines(i, low, high, color=color, lw=2.2)
-            ax.plot(pct, i, "o", ms=8, color=color, mec="white")
+            ax.plot(pct, i, "s" if method == "cuda" else "o", ms=8, color=color, mec="white")
             ax.text(.999, i, f"{pct:.1%}", va="center", ha="right", color=color, weight="bold", size=10.4)
         ax.set_xlim(.959, 1)
-        ax.set_ylim(4.5, -.5)
-        ax.set_yticks(range(5), ["LIBSVM", "Optimized CPU", "CUDA-LIBSVM", "ThunderSVM", "cuML"])
+        ax.set_ylim(len(METHODS)-.5, -.5)
+        ax.set_yticks(range(len(METHODS)), list(METHODS.values()))
         ax.set_xticks([.96, .97, .98, .99, 1])
         ax.xaxis.set_major_formatter(StrMethodFormatter("{x:.0%}"))
         ax.set_xlabel("Correct predictions", color=INK, labelpad=7)
@@ -214,6 +282,7 @@ def accuracy(runs):
 
 def render(output):
     runs, scores = validate(FIVE_WAY, BASE)
+    times = scaling_times(BASE.parent / "scaling")
     rows = read(RELEASE / "timings.csv")
     expected = [(n, i, v, state) for n, i, v in schedule(True) for state in PASSES]
     if [(r["dataset"], int(r["trial"]), r["variant"], r["pass"]) for r in rows] != expected:
@@ -228,10 +297,12 @@ def render(output):
 
     output.mkdir(parents=True, exist_ok=True)
     mpl.rcParams.update({"svg.fonttype": "none", "svg.hashsalt": "cuda-libsvm",
-                         "pdf.fonttype": 42, "font.family": "DejaVu Sans"})
-    figures = {"workflow": workflow, "runtime": runtime, "reuse": lambda: breakdown(runs),
-               "grid": lambda: heatmap(scores), "memory": lambda: memory(samples),
-               "accuracy": lambda: accuracy(runs)}
+                         "pdf.fonttype": 42, "font.family": "sans-serif",
+                         "font.sans-serif": ["DejaVu Sans", "Arial", "Liberation Sans"]})
+    figures = {"workflow": workflow, "overall": lambda: runtime(times, "reference"),
+               "runtime": lambda: runtime(times, "cpu"), "comparison": lambda: comparison(runs),
+               "reuse": lambda: breakdown(runs), "grid": lambda: heatmap(scores),
+               "memory": lambda: memory(samples), "accuracy": lambda: accuracy(runs)}
     for name, draw in figures.items():
         fig = draw()
         svg = output / f"{name}.svg"

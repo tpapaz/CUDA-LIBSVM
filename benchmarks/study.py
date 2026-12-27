@@ -154,8 +154,11 @@ if __name__ == "__main__":
         from figures import render
         render(args.output)
     elif args.mode == "figures":
+        from figures import paired_plot
         from study_report import report
         # Both recorded studies share the same scores and predictions.
-        report(args.results / "timings.csv" if args.results else FIVE_WAY, args.results or BASE, args.output)
+        timings = args.results / "timings.csv" if args.results else FIVE_WAY
+        pairs, gates = report(timings, args.results or BASE, args.output)
+        paired_plot(args.output, pairs, gates)
     else:
         run(args)

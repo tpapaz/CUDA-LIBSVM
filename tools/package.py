@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text().strip()
 BASE = f"cuda-libsvm-{VERSION}"
-FIGURES = ("workflow", "runtime", "reuse", "grid", "memory", "accuracy")
+FIGURES = ("workflow", "overall", "runtime", "comparison", "reuse", "grid", "memory", "accuracy")
 EXAMPLES = ("examples/CMakeLists.txt", "examples/train.cpp", "examples/train.svm", "examples/test.svm")
 
 
@@ -50,6 +50,7 @@ def source():
                      "pairs.csv release.csv scores.csv summary.csv paired.png "
                      "prepared-cv.csv prepared-held.csv automatic-cv.csv automatic-held.csv small-cv.csv small-held.csv"),
         "five-way": "",
+        "scaling": "scores.csv accuracy.csv",
         "startup": "",
         "release": "curve.csv cli.csv",
     }
