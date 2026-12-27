@@ -21,6 +21,8 @@ The default search tries three values of each setting, giving nine pairs. To com
 
 The GPU calculates the squared distances between rows. For each `gamma` it turns them into a table of similarities. LIBSVM 3.37 on the CPU can try every `C` with the same table and train several classifiers in parallel.
 
+Two rows can share a very large value and differ by just one unit in another column. When the fast matrix calculation risks losing that difference to rounding, the trainer subtracts the feature values directly for that pair. It also writes up to 17 significant digits per support-vector feature so that standard LIBSVM tools can recover the original double-precision values.
+
 ### Choosing how to scale the data
 
 A feature measured in thousands can dominate a distance calculation when another ranges from 0 to 1.

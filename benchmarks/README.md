@@ -4,8 +4,8 @@ We timed how long it took to choose settings and save a model that distinguishes
 
 | Question | Where to look |
 | --- | --- |
-| How much does CUDA help? | The [release comparison](results/release/README.md) gives the CPU and GPU versions the same reuse strategy, LIBSVM solver, validation splits and CPU thread budget. It tests CUDA 13.5.1 and 12.9. |
-| How does v2 compare with other SVM tools? | The [earlier five-way study](results/phase-05/README.md#five-way-comparison) includes direct LIBSVM, ThunderSVM and cuML. It used CUDA 11.7 for v2. Each tool loads data, trains and saves models differently. |
+| How much does CUDA help? | The [paired trials](results/five-way/README.md#paired-trials) give the CPU and CUDA versions the same reuse strategy, LIBSVM solver, validation splits and CPU thread budget. The [earlier toolkit comparison](results/release/README.md) tested CUDA 13.5.1 and 12.9. |
+| How does v2 compare with other SVM tools? | The [five-way study](results/five-way/README.md) compares v2 on CUDA 13.5.1 with direct LIBSVM, optimized CPU, ThunderSVM and cuML. Each tool loads data, trains and saves models differently. |
 | When does CPU training win? | The [size study](../docs/figures.md#2-runtime-by-training-size) varies the number of rows. The [startup experiments](results/startup/README.md) explain the cost of starting a new process. |
 
 These are separate experiments. Compare times within one study. The optimized CPU version is a benchmark tool. For everyday training, see the [user guide](../docs/training.md).

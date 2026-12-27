@@ -38,6 +38,12 @@ void check_matrix(bool gpu) {
     std::vector<double> x(s.features());
     for (size_t i = 0; i < x.size(); ++i) x[i] = double(i % 13) / 7.;
     x[13 * s.d] += 1e-6;
+    // The dot-product identity can round a nonzero distance to zero or
+    // to a different positive value. Check both against direct differences.
+    for (int i = 0; i < 4; ++i) {
+        x[i*s.d] = 1e8 + i;
+        x[i*s.d+1] = x[i*s.d+2] = 0.;
+    }
     Times t;
     KernelMatrix kernel(s);
     auto backend = make_backend(gpu)(s, x.data(), t);

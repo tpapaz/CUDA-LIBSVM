@@ -20,8 +20,8 @@ def correct(rows, column):
     return sum(row[column] == row["label"] for row in rows)
 
 
-def validate(folder):
-    runs = read(folder / "timings.csv")
+def validate(timings, folder):
+    runs = read(timings)
     if list(map(key, runs)) != [*schedule(True), *schedule(False)]:
         raise ValueError("incomplete or reordered study")
     grid = [(c, 2.**g) for g in (-15, -13, -11) for c in (.5, 2, 8)]
@@ -65,8 +65,9 @@ def validate(folder):
     return runs, scores
 
 
-def report(folder):
-    runs, scores = validate(folder)
+def report(timings, evidence, folder):
+    runs, scores = validate(timings, evidence)
+    folder.mkdir(parents=True, exist_ok=True)
     summary, pairs, gates = [], [], []
     for name in ("small", *PRIMARY):
         groups = {m: [r for r in runs if r["dataset"] == name and r["method"] == m] for m in METHODS}

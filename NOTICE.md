@@ -8,7 +8,7 @@ The original project acknowledged support from the EU FP7 projects GLOCAL (FP7-2
 
 ## Dependencies
 
-- **LIBSVM 3.37** by Chih-Chung Chang and Chih-Jen Lin. The library, CLI and upstream inference tools incorporate unmodified [v337 sources](https://github.com/cjlin1/libsvm/tree/v337). The binary package includes the full upstream copyright, redistribution conditions and disclaimer in `share/cuda_libsvm/LIBSVM-COPYRIGHT`. The source build retrieves a checksum-pinned archive containing that notice.
+- **LIBSVM 3.37** by Chih-Chung Chang and Chih-Jen Lin. The training build uses the [v337 sources](https://github.com/cjlin1/libsvm/tree/v337) with one change to model export. Support-vector features use 17 significant digits instead of eight. The solver and the separately built upstream tools are unchanged. The binary package includes the full upstream copyright, redistribution conditions and disclaimer in `share/cuda_libsvm/LIBSVM-COPYRIGHT`. The source build retrieves a checksum-pinned archive containing that notice.
 - **NVIDIA CUDA Runtime and cuBLAS** are dynamic dependencies supplied by the user. No driver, toolkit, CUDA runtime or cuBLAS binaries are included. See the [NVIDIA CUDA Toolkit license](https://docs.nvidia.com/cuda/eula/).
 - **System runtimes** include the C and C++ libraries and OpenMP. Linux builds use GCC and libgomp. Windows builds use the x64 Microsoft Visual C++ and OpenMP runtimes. These shared libraries come from the host system.
 - **Benchmark tools** use OpenBLAS, Python, Matplotlib, ThunderSVM and RAPIDS cuML for specific experiments. The review packages do not bundle these dependencies.

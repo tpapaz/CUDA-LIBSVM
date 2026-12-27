@@ -31,12 +31,10 @@ __global__ void diagonal(const double* gram, double* norm, int n) {
     if (i < n) norm[i] = gram[i * n + i];
 }
 
-__global__ void squared(double* gram, const double* norm, int n) {
+__global__ void squared(double* gram, const double* norm, const double* x, int n, int d) {
     size_t k = size_t(blockIdx.x) * blockDim.x + threadIdx.x;
     if (k >= size_t(n) * n) return;
-    int i = k / n, j = k % n;
-    double v = norm[i] + norm[j] - 2. * gram[k];
-    gram[k] = i == j || v < 0. ? 0. : v;
+    gram[k] = squared_distance(x, norm, d, k / n, k % n, gram[k]);
 }
 
 __global__ void rbf(const double* dist, double* output, size_t count, double gamma) {
@@ -68,7 +66,7 @@ public:
                           &alpha, x.data, s.d, x.data, s.d, &beta, dist.data, s.n));
         diagonal<<<blocks(s.n), 256>>>(dist.data, norm.data, s.n);
         check(cudaGetLastError());
-        squared<<<blocks(s.square()), 256>>>(dist.data, norm.data, s.n);
+        squared<<<blocks(s.square()), 256>>>(dist.data, norm.data, x.data, s.n, s.d);
         check(cudaGetLastError());
         check(cudaDeviceSynchronize());
         times.distance += elapsed(start);

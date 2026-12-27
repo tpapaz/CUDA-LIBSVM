@@ -2,6 +2,8 @@
 
 26 December 2026 UTC · [Protocol](#protocol) · [Reproduction](#reproduction)
 
+This toolkit comparison predates the distance and export precision fixes. The [new five-way study](../five-way/README.md) uses the updated trainer. Its models store more digits, so use the [new model hashes](../five-way/timings.csv) to check a fresh build.
+
 **Both CUDA builds passed the speed and prediction criteria on both Gisette workloads.** Each beat the optimized CPU in 12 of 12 fresh-process trials per workload. These results cover one RTX A6000 and an eight-core CPU budget. Release approval is pending.
 
 ## Time from input to saved model
@@ -60,7 +62,7 @@ For each workload, run 12 trials with one optimized CPU process and two CUDA pro
 
 Time the first training job in each process from input reading through model and optional range export. Include startup, transfers, cross-validation and final fit. The pilot uses the production initialization routine with the saved folds. Compare each GPU time with the same trial's CPU time. Each workload requires a median paired ratio of at least 1.20× and at least 11 CUDA wins out of 12. Report all measurements and the second-smallest to second-largest interval. A second full job in each process measures context reuse separately. Only the first jobs determine the release result.
 
-Check every job against the [Phase 5 reference](../phase-05/README.md) for all nine scores, out-of-fold predictions, winner, work counts and model and range hashes. Compare each CUDA library's public API predictions with upstream LIBSVM on the 1,000 reserved validation rows per workload. Identical exports share one prediction check. Verify the 110-pair preset separately on the small sample. The original five-way solver comparison remains descriptive.
+Check every job against the [shared reference](../phase-05/README.md) for all nine scores, out-of-fold predictions, winner and work counts. For a fresh run, verify the model and range hashes against the [current writer](../five-way/timings.csv). Compare each CUDA library's public API predictions with upstream LIBSVM on the 1,000 reserved validation rows per workload. Identical exports share one prediction check. Verify the 110-pair preset separately on the small sample.
 
 One preliminary correctness run stopped on a load check. All eight Linux tests subsequently passed with a two-core test budget on each of CUDA 12.9 and 13.5.1. CUDA 11.7 also passed the eight compatibility tests. All timed trials ran with eight cores and completed without exclusions.
 

@@ -52,20 +52,27 @@ Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `
 
 ## Where CUDA helps
 
-For a larger test, we chose a public dataset with thousands of measurements per example, much like the original video shots. On [Gisette](https://archive.ics.uci.edu/dataset/170/gisette), the task is to tell handwritten **4s from 9s** using 5,000 measurements per digit.
+Like the video shots in our first study, each example in [Gisette](https://archive.ics.uci.edu/dataset/170/gisette) has thousands of measurements. The task is to tell handwritten **4s from 9s** using 5,000 features per digit.
 
-How much time does CUDA save once the CPU also reuses distances? We timed both versions from reading the file to saving the model. They ran the same LIBSVM solver on eight Intel Core i9-14900K cores. The CUDA 13.5.1 build also used an RTX A6000.
+How long does it take to go from a file of training examples to a saved model? We gave each tool the same nine settings and five validation splits. We ran one job at a time on eight Intel Core i9-14900K cores and used a single RTX A6000 for GPU work.
 
-| Training data | Optimized CPU median | CUDA median | Median paired speedup | Correct on unseen digits |
-| --- | ---: | ---: | ---: | ---: |
-| 4,000 rows, already scaled | 1.464 s | 1.110 s | **1.32×** | 977 / 1,000 |
-| 6,000 rows, automatic scaling | 13.360 s | 8.170 s | **1.64×** | 981 / 1,000 |
+| SVM workflow | Runs per workload | 4,000 prepared rows | 6,000 rows with automatic scaling |
+| --- | ---: | ---: | ---: |
+| LIBSVM 3.37, direct RBF | 1 | 132.812 s | 616.795 s |
+| Optimized CPU with reuse | 12 | 1.493 s | 13.603 s |
+| CUDA-LIBSVM v2, CUDA 13.5.1 | 12 | **1.114 s** | **8.397 s** |
+| NVIDIA cuML 25.10 | 3 | 18.247 s | 27.680 s |
+| ThunderSVM | 3 | 27.138 s | 38.693 s |
 
-Both versions made identical predictions. CUDA finished first in [all 12 paired runs](benchmarks/results/release/README.md) per workload. In a separate [size study](docs/figures.md#2-runtime-by-training-size), the CPU won on 1,000 already scaled rows.
+**All five methods made the same predictions** on the 1,000 unseen digits within each workload. They got 977 right in the first test and 981 in the second. Both the training size and scaling changed.
+
+Much of the time saving comes from reusing distances, even on a CPU. To measure what the GPU adds, we compared the two versions that use the same reuse strategy and LIBSVM solver. CUDA finished first in all 12 trials on each workload. The median paired speedup was **1.34×** on prepared data and **1.62×** with automatic scaling.
+
+Times are medians, except for the single direct LIBSVM run. The cuML and ThunderSVM scripts train a fresh model for each setting and split. Their solvers, precision and file formats differ. See the [five-way results and raw timings](benchmarks/results/five-way/README.md) for what each run includes.
+
+GPU startup still matters for small datasets. In an [earlier size study](docs/figures.md#2-runtime-by-training-size), the CPU finished first on 1,000 prepared rows.
 
 ![The CPU leads at 1,000 prepared rows and CUDA at the three larger sizes.](docs/figures/runtime.svg)
-
-In an [earlier five-way study](benchmarks/results/phase-05/README.md#five-way-comparison), v2 with CUDA 11.7 finished both searches faster than the cuML and ThunderSVM scripts we tested. All five methods agreed on the unseen digits. The timings reflect each tool’s solver, input reader and export format.
 
 ## Research and history
 

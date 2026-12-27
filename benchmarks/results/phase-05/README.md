@@ -2,6 +2,8 @@
 
 26 December 2026 · [Protocol and reproduction](../../phase-05.md) · [Run manifest](manifest.json) · [Inputs](inputs.csv) · [Excluded attempts](attempts.csv)
 
+This is the original CUDA 11.7 study. See the [five-way rerun with CUDA 13.5.1](../five-way/README.md) for the current distance calculation and model export.
+
 **Initial decision with CUDA 11.7 — hold the release.** With automatic scaling on 6,000 training rows, CUDA shortened training by 4.60 seconds at the median and won every pair. On 4,000 prepared rows the optimized CPU finished first every time. Both workloads must pass. See the [subsequent release benchmarks](../release/README.md) for CUDA 12.9 and 13.5.1.
 
 ![All twelve paired speedups fall below one for prepared data and exceed 1.5 for automatic scaling](paired.png)

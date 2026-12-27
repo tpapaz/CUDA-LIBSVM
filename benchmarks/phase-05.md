@@ -1,4 +1,6 @@
-# Phase 5 · Five-way study protocol
+# Comparing five SVM workflows on Gisette
+
+The [current comparison](results/five-way/README.md) repeats the [original Phase 5 study](results/phase-05/README.md) with CUDA 13.5.1 for v2. The CUDA worker starts the runtime while reading the input, just like the training command. The CPU and GPU paths share the distance correction. All native workers, including the direct LIBSVM baseline, use the same higher-precision model writer. The LIBSVM solver and prediction tools are unchanged.
 
 ## Frozen before timing
 
@@ -17,15 +19,17 @@ For context run direct LIBSVM once per workload with independent fits in paralle
 
 ## Reproduce the Linux measurements
 
-Download the [sample input](README.md#sample-input) to `build/train_set` first. Use a fresh private directory under the ignored `build/` tree, an available GPU and an eight-core CPU allocation. All workers run sequentially. The following commands assume a checkout with the dependencies in the [build guide](README.md), Python 3.10, a CUDA 12-capable driver and the CUDA 11.7 toolkit on PATH for the native builds. Change the architecture flags together for other GPUs.
+Download the [sample input](README.md#sample-input) to `build/train_set` first. Use a fresh private directory under the ignored `build/` tree, an available GPU and an eight-core CPU allocation. All workers run sequentially. Follow the [build guide](README.md) and use Python 3.10. Set `CUDA13` to the CUDA 13.5.1 toolkit root for v2. Use a compatible driver and keep CUDA 11.7 on PATH for the pinned ThunderSVM build. cuML uses its own CUDA 12 wheels. Change both architecture flags together for other GPUs.
 
 ```sh
 root=$PWD
 mkdir -p build/study
 cd build/study
 ln -s "$root/build/train_set" train_set
-cmake -S "$root" -B out -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86
+cmake -S "$root" -B out -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 \
+  -DCMAKE_CUDA_COMPILER="$CUDA13/bin/nvcc" -DCUDAToolkit_ROOT="$CUDA13"
 cmake --build out -j2
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 ctest --test-dir out --output-on-failure
 
 curl -fL https://codeload.github.com/Xtra-Computing/thundersvm/tar.gz/5c6a056ac7f474b085d5415c81c5d48a1419642a -o thunder.tar.gz
 echo 'd5f9b63c2a6f4b5fdf5a33b6a7f5dfcdf8d8a2b8bf1e4c0d908d3dd130182642  thunder.tar.gz' | sha256sum -c -
@@ -62,14 +66,16 @@ The small run exercises the five methods plus the reuse control. The original CL
 On a workstation with Python 3.10+ and Matplotlib, run the following from the repository root. No GPU or benchmark environment is needed.
 
 ```sh
-python benchmarks/study.py figures
+python benchmarks/study.py figures --output build/comparison
 ```
 
-The default reads [the recorded study](results/phase-05/README.md). To analyze a new collection use `--results build/study/results`. It rechecks the full schedule, candidate grid, counts and labels before generating `summary.csv`, `pairs.csv`, `release.csv` and `paired.png`. Record the hardware, versions, source revision, changes and exceptions for a new run using the [manifest](results/phase-05/manifest.json) and [attempt log](results/phase-05/attempts.csv) as templates. Keep paths, process IDs, raw logs, environment dumps, source datasets and serialized models private.
+The default combines the [new timings](results/five-way/timings.csv) with the [shared scores and prediction tables](results/phase-05/README.md#prediction-checks). It rechecks the schedule, candidate grid, counts and labels before generating `summary.csv`, `pairs.csv`, `release.csv` and `paired.png`. To analyze a fresh collection, add `--results build/study/results`. For the earlier comparison, use `--results benchmarks/results/phase-05`.
+
+Record the hardware, versions, source revision, changes and exceptions for a new run using the [manifest](results/phase-05/manifest.json) and [attempt log](results/phase-05/attempts.csv) as templates. Keep paths, process IDs, raw logs, environment dumps, source datasets and serialized models private.
 
 ## Reading the CSV files
 
-- Each timings row covers one fresh process. Times are seconds. Search includes preprocessing and solver work after loading. Columns within search overlap the search total. Fit is the final solve. Total also includes creating final feature rows, preparing the final kernel if needed, and saving. Blank fields mean the implementation does not expose that stage. CPU-repeat rebuilds distances per candidate, limiting concurrent fits to five for prepared data and one for automatic scaling. Its elapsed difference includes this scheduling cost.
+- Each timings row covers one fresh process. Times are seconds. For current CUDA runs, `load` includes the first runtime call, which overlaps file reading. Search includes preprocessing and solver work after loading. Columns within search overlap the search total. Fit is the final solve. Total also includes creating final feature rows, preparing the final kernel if needed, and saving. Blank fields mean the implementation does not expose that stage. CPU-repeat rebuilds distances per candidate, limiting concurrent fits to five for prepared data and one for automatic scaling. Its elapsed difference includes this scheduling cost.
 - Peak RAM is sampled Linux process VmHWM. GPU memory is sampled per-process NVML usage including the context. Polling at 25 ms (1 ms for small) can miss brief peaks. External processes include Python imports and held-out predictions in memory observations. CUDA solver time in the external adapters includes host/device movement and prediction. External startup before input reading, data loaders and serialization formats differ. Compare total times as implementation-specific workflows.
 - In `scores.csv`, cv identifies the prediction column in the corresponding *-cv.csv. Rows use zero-based source IDs. Held and api in `timings.csv` identify columns in *-held.csv in validation-file order. Identical vectors share a column within one file. Blank api means that only the CUDA library is checked through its public API. The original preset’s fold IDs refer to positions in small.svm.
 - All successful trials appear in timings. Compare individual pairs before interpreting medians. A ratio greater than one favors CUDA. The second-to-penultimate interval is an order-statistic summary, with no assumption that timings are normally distributed.

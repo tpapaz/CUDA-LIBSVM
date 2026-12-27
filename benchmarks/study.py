@@ -12,6 +12,8 @@ from exports import checksum
 from prepare import prepare
 
 HERE = Path(__file__).resolve().parent
+BASE = HERE / "results" / "phase-05"
+FIVE_WAY = HERE / "results" / "five-way" / "timings.csv"
 PRIMARY = ("prepared", "automatic")
 GPU = ("cuda", "thunder", "cuml")
 METHODS = ("reference", "cpu-repeat", "cpu", *GPU)
@@ -85,6 +87,8 @@ def command_for(name, method, dest):
     if method in ("thunder", "cuml"):
         return [sys.executable, HERE / "external.py", method, name, dest]
     command = ["out/pilot", method, name, "--parallel", "--verify", "--export", dest]
+    if method == "cuda":
+        command.append("--overlap-init")
     if name == "automatic":
         command.append("--minmax")
     return command
@@ -141,9 +145,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["check", "small", "full", "collect", "figures", "gallery"])
     parser.add_argument("--output", type=Path, default=HERE.parent / "build" / "figures",
-                        help="output directory for the six release figures")
-    parser.add_argument("--results", type=Path, default=HERE / "results" / "phase-05",
-                        help="offline CSV directory for figures")
+                        help="output directory for tables and figures")
+    parser.add_argument("--results", type=Path, help="analyze a complete collection instead of the recorded trials")
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--prefix", nargs=argparse.REMAINDER, default=[])
     args = parser.parse_args()
@@ -152,6 +155,7 @@ if __name__ == "__main__":
         render(args.output)
     elif args.mode == "figures":
         from study_report import report
-        report(args.results)
+        # Both recorded studies share the same scores and predictions.
+        report(args.results / "timings.csv" if args.results else FIVE_WAY, args.results or BASE, args.output)
     else:
         run(args)

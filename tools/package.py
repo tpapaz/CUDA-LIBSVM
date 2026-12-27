@@ -49,6 +49,7 @@ def source():
         "phase-05": ("attempts.csv inputs.csv manifest.json original-folds.csv original-grid.csv "
                      "pairs.csv release.csv scores.csv summary.csv paired.png "
                      "prepared-cv.csv prepared-held.csv automatic-cv.csv automatic-held.csv small-cv.csv small-held.csv"),
+        "five-way": "",
         "startup": "",
         "release": "curve.csv cli.csv",
     }

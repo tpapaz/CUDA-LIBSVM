@@ -8,11 +8,10 @@ from pathlib import Path
 from statistics import median
 
 from exports import checksum, upstream_predictions
-from study import HERE, PRIMARY, observe
+from study import BASE, FIVE_WAY, HERE, PRIMARY, observe
 from study_collect import TOOLS, check_api, write
 from study_report import read
 
-BASE = HERE / "results" / "phase-05"
 BUILDS = {"11": Path("legacy"), "12": TOOLS, "13": Path("cuda13")}
 PASSES = ("cold", "warm")
 COLUMNS = ("dataset trial variant pass load first_call init upload distance rbf download pack "
@@ -46,11 +45,12 @@ def schedule(release=False):
 
 
 def reference(name):
-    def selected(file):
-        return [r for r in read(BASE / file) if r["dataset"] == name
+    def selected(path):
+        return [r for r in read(path) if r["dataset"] == name
                 and r["method"] == "cpu" and r["trial"] == "1"]
-    ref, = selected("timings.csv")
-    grid = selected("scores.csv")
+    # The current exporter preserves more digits. The scores are unchanged.
+    ref, = selected(FIVE_WAY)
+    grid = selected(BASE / "scores.csv")
     cv = read(BASE / f"{name}-cv.csv")
     expected = [[r["C"], r["gamma"], r["correct"]] for r in grid]
     labels = [r[c["cv"]] for c in grid for r in cv]

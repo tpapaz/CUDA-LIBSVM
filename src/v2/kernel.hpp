@@ -19,6 +19,29 @@ struct Shape {
     size_t slab() const { return size_t(batch()) * n; }
 };
 
+// Subtracting nearly equal dot products can lose even a nonzero distance.
+// If the gap is within sqrt(double epsilon) of the norm sum, compute it
+// directly. This also handles negative results and overflow in the Gram matrix.
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+inline double squared_distance(const double* x, const double* norm, int d,
+                               int i, int j, double dot) {
+    if (i == j) return 0.;
+    const double scale = norm[i] + norm[j];
+    const double distance = scale - 2. * dot;
+    if (distance > 0x1p-26 * scale) return distance;
+
+    const double* a = x + size_t(i) * d;
+    const double* b = x + size_t(j) * d;
+    double sum = 0.;
+    for (int k = 0; k < d; ++k) {
+        const double diff = a[k] - b[k];
+        sum += diff * diff;
+    }
+    return sum;
+}
+
 struct Times {
     double init = 0, upload = 0, distance = 0, rbf = 0, download = 0, pack = 0, solver = 0;
     int distances = 0, kernels = 0, fits = 0;

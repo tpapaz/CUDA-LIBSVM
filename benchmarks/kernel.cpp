@@ -1,7 +1,6 @@
 #include "kernel.hpp"
 
 #include <cblas.h>
-#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -24,7 +23,7 @@ public:
         for (int i = 0; i < s.n; ++i) {
             for (int j = 0; j < s.n; ++j) {
                 auto& v = dist[size_t(i) * s.n + j];
-                v = i == j ? 0. : std::max(norm[i] + norm[j] - 2. * v, 0.);
+                v = squared_distance(x, norm.data(), s.d, i, j, v);
             }
         }
         times.distance += elapsed(start);

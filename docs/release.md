@@ -2,17 +2,18 @@
 
 **2.0.0-rc.1 is for review.** CUDA 13.5.1 is the primary toolkit and CUDA 12.9 is the compatibility build. The version comes from [VERSION](../VERSION). Release approval, tagging and publication belong to the maintainer.
 
-[Build guide](training.md) · [Binary package instructions](package.md) · [Benchmark evidence](../benchmarks/results/release/README.md) · [Figure sources](figures.md) · [Notices](../NOTICE.md)
+[Build guide](training.md) · [Binary package instructions](package.md) · [Benchmark evidence](../benchmarks/results/five-way/README.md) · [Figure sources](figures.md) · [Notices](../NOTICE.md)
 
 ## Review record
 
-The candidate builds on `67efacf` with concurrent input loading and CUDA startup, sequential calls sharing a CUDA context, and the Phase 6 changes. The [changelog](../CHANGELOG.md) covers the public API and command. The source archive includes the current files, tests, plotting code and recorded study inputs. Its SHA-256 identifies the exact source snapshot independently of the base revision.
+The [changelog](../CHANGELOG.md) covers the public API, training command and numerical fixes. The source archive includes the tests, plotting code and recorded study inputs. Its SHA-256 identifies the exact snapshot independently of the base revision. Rebuild all binary packages when changing the model writer.
 
 | Check | Evidence |
 | --- | --- |
-| Release performance | [Phase 5 release trials 1–12](../benchmarks/results/release/timings.csv). Both toolkits beat the optimized CPU in 12 of 12 pairs per workload. The median ratios clear the 1.20× target with matching class predictions. |
-| Accuracy and compatibility | [Saved-fold comparison](../benchmarks/results/release/README.md#correctness). Nine scores and all validation labels agree with LIBSVM. Exported models reproduce 977/1,000 and 981/1,000 correct. |
-| Size dependence | [Phase 6 curve, rounds 1–3](../benchmarks/results/release/curve.csv). CPU wins at 1,000 prepared rows. All eight workloads agree across repeated jobs and backends. |
+| Numerical precision | [Direct kernel checks](../benchmarks/pilot.cpp) cover nearly equal rows with large coordinates. [CLI regressions](../tests/cli.py) check five-fold scores and predictions after reloading the saved model, including two adjacent doubles. |
+| Release performance | [Current five-way trials](../benchmarks/results/five-way/README.md#paired-trials) use CUDA 13.5.1. The [earlier toolkit comparison](../benchmarks/results/release/README.md) measured 12.9 and 13.5.1 before the precision changes. |
+| Accuracy and compatibility | [Saved-fold comparison](../benchmarks/results/five-way/README.md#did-the-models-agree). The optimized CPU and CUDA paths match direct LIBSVM on all nine settings. The saved models reproduce 977/1,000 and 981/1,000 correct. |
+| Size dependence | [Earlier size study](../benchmarks/results/release/curve.csv). CPU wins at 1,000 prepared rows. All eight workloads agree across repeated jobs and backends. |
 | Linux x86-64 | Ubuntu 22.04, GCC 11.4, RTX A6000 (SM 86). All eight CTest cases passed per toolkit. All four CPU-only checks passed. |
 | Windows x64 | MSVC 19.39, RTX 2060 (SM 75). All eight CTest cases passed per toolkit. All four CPU-only checks also passed with MinGW-w64 GCC 16.2. |
 | Distribution | All four native packages passed after extraction to a new location. The CLI and two sequential C++ calls produced identical models, ranges, scores and fold assignments within each platform. Minimal builds reproduced the same example files. |
@@ -77,7 +78,7 @@ cmake --install $out --prefix $dest --component inference
 
 ## Assemble and inspect
 
-1. Confirm the [release criteria](../benchmarks/phase-05.md#frozen-before-timing) and [paired results](../benchmarks/results/release/README.md). Run `python benchmarks/startup.py report --release` from the source root to inspect the saved trials.
+1. Confirm the [release criteria](../benchmarks/phase-05.md#frozen-before-timing) and [paired results](../benchmarks/results/five-way/README.md#paired-trials). Run `python benchmarks/study.py figures --output build/comparison` from the source root to regenerate the tables, including `release.csv`.
 2. On the machine producing the figure archive, [render all six figures](figures.md#reproduction) into `build/figures`. Review the SVG, PDF and PNG exports. The packaging script checks that the SVGs match the documentation.
 3. On each platform, put both corresponding toolkit runtime library directories on the loader path for this shell so the package tool can check both executables. Use a new destination. Omit `--figures build/figures` if the figure archive has already been produced elsewhere.
 
@@ -101,7 +102,7 @@ Get-Content SHA256SUMS | ForEach-Object {
 
 ### Check a model on both platforms
 
-Follow the [installed command protocol](../benchmarks/results/release/README.md#repeating-the-command-check) with the [recorded inputs](../benchmarks/results/phase-05/inputs.csv). Compare each Linux model and range with the corresponding SHA-256 values for the first optimized CPU trial in [the five-way study](../benchmarks/results/phase-05/timings.csv). Transfer only the models, range and matching held-out inputs to the Windows test directory. Both platforms use the same commands.
+Follow the [installed command protocol](../benchmarks/results/release/README.md#repeating-the-command-check) with the [recorded inputs](../benchmarks/results/phase-05/inputs.csv). Compare each Linux model and range with the corresponding SHA-256 values for the first optimized CPU trial in [the current five-way study](../benchmarks/results/five-way/timings.csv). Transfer only the models, range and matching held-out inputs to the Windows test directory. Both platforms use the same commands.
 
 ```sh
 svm-predict prepared.held prepared.model prepared.pred

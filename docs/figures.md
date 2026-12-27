@@ -6,6 +6,8 @@ These figures separate two questions. How much work can we avoid by reusing dist
 
 The plots compare two ways to prepare the numbers. **Prepared** means we divided every value by 1,000. **Automatic** means the program learned a scale for each feature using only the training rows in each fold. Every search tested nine settings on five saved folds.
 
+The reuse, settings and accuracy figures use the [current five-way comparison](../benchmarks/results/five-way/README.md). The size and memory figures come from [earlier measurements](../benchmarks/results/release/README.md) before the numerical fixes.
+
 [Reproduce the figures](#reproduction) · [Test protocol](../benchmarks/phase-05.md) · [CUDA 12.9 and 13.5.1 results](../benchmarks/results/release/README.md)
 
 ## 1. Training workflow
@@ -26,11 +28,11 @@ Each point is the median time from opening the input to saving the model, includ
 
 ## 3. Reuse and CUDA
 
-![Rebuilding each candidate, reusing on CPU and reusing with CUDA took 7.20, 1.46 and 1.11 seconds on prepared data, and 79.52, 13.36 and 8.17 seconds on automatically scaled data.](figures/reuse.svg)
+![Rebuilding each candidate, reusing on CPU and reusing with CUDA took 7.37, 1.49 and 1.11 seconds on prepared data, and 78.70, 13.60 and 8.40 seconds on automatically scaled data.](figures/reuse.svg)
 
 **Reusing comparisons saves time even on a CPU.** The first bar shows a CPU run that rebuilt the tables for every pair of settings. Reuse cut the number of distance calculations from nine to one on prepared data and from 45 to five with scaling. Each search still trained 45 classifiers.
 
-The [CPU rebuild test](../benchmarks/results/phase-05/timings.csv) ran once and could train fewer models at the same time. To see the extra benefit of CUDA, compare the [last two bars](../benchmarks/results/release/timings.csv). Both used the same reuse strategy and CPU thread limit. They show medians and ranges from 12 fresh runs each.
+All three bars come from the [same study](../benchmarks/results/five-way/timings.csv). The CPU rebuild test ran once and could train fewer models at the same time. To see the extra benefit of CUDA, compare the last two bars. Both used the same reuse strategy and CPU thread limit. They show medians and ranges from 12 fresh runs each.
 
 ## 4. Search grid
 
@@ -52,7 +54,7 @@ Bars show the largest peak across 12 processes per version, with two jobs per pr
 
 **All five methods made the same mistakes** on the 1,000 unseen digits within each workload. They missed 23 after training on 4,000 prepared rows and 19 after training on 6,000 automatically scaled rows. Both the training size and scaling changed, so the four extra correct predictions cannot be attributed to scaling alone.
 
-The lines show uncertainty in each accuracy estimate (approximate 95% Wilson intervals, assuming independent rows). Testing repeatedly on the same digits adds no new evidence about accuracy. The [five-way study](../benchmarks/results/phase-05/README.md#five-way-comparison) used CUDA 11.7 for v2. The [12.9 and 13.5.1 checks](../benchmarks/results/release/README.md#correctness) reproduced its models and labels.
+The lines show uncertainty in each accuracy estimate (approximate 95% Wilson intervals, assuming independent rows). Testing repeatedly on the same digits adds no new evidence about accuracy. The [five-way rerun](../benchmarks/results/five-way/README.md#did-the-models-agree) checks that the saved CUDA model agrees with predictions made before saving.
 
 [Prepared predictions](../benchmarks/results/phase-05/prepared-held.csv) · [Scaled predictions](../benchmarks/results/phase-05/automatic-held.csv)
 

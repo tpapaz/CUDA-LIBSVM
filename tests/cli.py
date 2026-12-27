@@ -67,6 +67,23 @@ with tempfile.TemporaryDirectory() as work:
     folds = [int(s.split()[1]) for s in (root / "original.folds").read_text().splitlines()]
     assert all(folds[k::2].count(f) == 2 for k in (0, 1) for f in range(3))
 
+    # Each fold contains both labels. A large shared coordinate must not
+    # hide the unit gap, and distinct support vectors must survive export.
+    for name, negative, positive, gamma in (
+        ("control", "1:1", "1:1 2:1", 1),
+        ("offset", "1:100000000", "1:100000000 2:1", 1),
+        ("roundtrip", "1:100000000", "1:100000004", 1),
+        # Adjacent doubles at 1 are 2^-52 apart. Set gamma * distance² to 1.
+        ("adjacent", "1:1", "1:1.0000000000000002", 2**104),
+    ):
+        data = root / (name + ".svm")
+        saved = root / (name + ".model")
+        data.write_text(f"-1 {negative}\n1 {positive}\n" * 5)
+        report = invoke(cli, "train", data, "--c", "8", "--gamma", str(gamma), "--output", saved)
+        assert "correct=10/10" in report, (name, report)
+        invoke(predict, "-q", data, saved, result)
+        assert result.read_text().split() == ["-1", "1"] * 5, name
+
     bad = root / "failed"
     for flags in (["--folds", "1"], ["--folds", "7"], ["--seed", "-1"],
                   ["--c", "1,1"], ["--c", "1,"], ["--gamma", "nan"], ["--gamma", "0"],

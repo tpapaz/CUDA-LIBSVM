@@ -11,8 +11,8 @@ from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 
 from measure_crossover import pairs
 from prepare import CURVE_SIZES
-from startup import BASE, PASSES, schedule
-from study import PRIMARY
+from startup import PASSES, schedule
+from study import BASE, FIVE_WAY, PRIMARY
 from study_report import read, validate
 
 INK, DIM, GRID = "#122e42", "#455f70", "#dbe6ea"
@@ -108,12 +108,13 @@ def runtime():
     return fig
 
 
-def breakdown(original, samples):
+def breakdown(runs):
     fig = page(3, "Time saved by kernel reuse and GPU computation",
                "The rebuild control ran once. Reuse bars show 12-run medians and ranges. Scheduling also differs in the control.")
     for name, ax in zip(PRIMARY, panels(fig, left=.157, gap=.165, bottom=.29)):
-        control, = [float(r["total"]) for r in original if r["dataset"] == name and r["method"] == "cpu-repeat"]
-        groups = [[control], samples(name, "cpu"), samples(name, "13-overlap")]
+        groups = [[float(r["total"]) for r in runs if r["dataset"] == name and r["method"] == method]
+                  for method in ("cpu-repeat", "cpu", "cuda")]
+        control, = groups[0]
         values = list(map(median, groups))
         for i, (v, group, color) in enumerate(zip(values, groups, (OTHER, CPU, GPU))):
             ax.barh(i, v, color=color, height=.5)
@@ -212,7 +213,7 @@ def accuracy(runs):
 
 
 def render(output):
-    runs, scores = validate(BASE)
+    runs, scores = validate(FIVE_WAY, BASE)
     rows = read(RELEASE / "timings.csv")
     expected = [(n, i, v, state) for n, i, v in schedule(True) for state in PASSES]
     if [(r["dataset"], int(r["trial"]), r["variant"], r["pass"]) for r in rows] != expected:
@@ -228,7 +229,7 @@ def render(output):
     output.mkdir(parents=True, exist_ok=True)
     mpl.rcParams.update({"svg.fonttype": "none", "svg.hashsalt": "cuda-libsvm",
                          "pdf.fonttype": 42, "font.family": "DejaVu Sans"})
-    figures = {"workflow": workflow, "runtime": runtime, "reuse": lambda: breakdown(runs, samples),
+    figures = {"workflow": workflow, "runtime": runtime, "reuse": lambda: breakdown(runs),
                "grid": lambda: heatmap(scores), "memory": lambda: memory(samples),
                "accuracy": lambda: accuracy(runs)}
     for name, draw in figures.items():
