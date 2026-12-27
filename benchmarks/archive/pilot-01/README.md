@@ -54,4 +54,4 @@ Stage medians exclude some shared allocations and loop overhead and need not sum
 
 ## Follow-up measurements
 
-The [second pilot](../pilot-02/README.md) varied the thread budget and repeated each search within one process. The [release study](../release/README.md) included startup, final training and model export and checked held-out predictions.
+The [second pilot](../pilot-02/README.md) varied the thread budget and repeated each search within one process. The [release study](../../results/release/README.md) included startup, final training and model export and checked held-out predictions.

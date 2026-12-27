@@ -1,6 +1,6 @@
 # CUDA-LIBSVM v2 in figures
 
-In the [original video experiments](../README.md#why-we-rebuilt-it), a row of numbers described a video shot. Here it describes a handwritten 4 or 9. We used the public [Gisette dataset](https://archive.ics.uci.edu/dataset/170/gisette) so you can repeat the comparison with the same 5,000 measurements per digit.
+In the [original video experiments](../README.md#what-changed-from-v12-to-v2), a row of numbers described a video shot. Here it describes a handwritten 4 or 9. We used the public [Gisette dataset](https://archive.ics.uci.edu/dataset/170/gisette) so you can repeat the comparison with the same 5,000 measurements per digit.
 
 These figures separate two questions. How much work can we avoid by reusing distances? Once both versions do that, how much faster is the GPU? We also checked that the saved models agreed on digits they had never seen. All tests used one RTX A6000 and eight Intel Core i9-14900K cores.
 
@@ -8,7 +8,7 @@ The plots compare two ways to prepare the numbers. **Prepared** means we divided
 
 The [scaling study](../benchmarks/results/scaling/README.md) varies the number of training rows. The [five-way study](../benchmarks/results/five-way/README.md) compares more tools at two fixed workloads. Both use the trainer with the numerical fixes. Only the memory plot uses the [earlier toolkit comparison](../benchmarks/results/release/README.md).
 
-[Reproduce the figures](#reproduction) · [Test protocol](../benchmarks/phase-05.md) · [CUDA 12.9 and 13.5.1 results](../benchmarks/results/release/README.md)
+[Reproduce the figures](#reproduction) · [Test protocol](../benchmarks/five-way-protocol.md) · [CUDA 12.9 and 13.5.1 results](../benchmarks/results/release/README.md)
 
 ## 1. Training workflow
 
@@ -56,7 +56,7 @@ The cuML and ThunderSVM scripts fit a separate model for each setting and fold. 
 
 ![The highest validation scores occur at cost 8 and gamma 2 to the power −11, with 96.88 percent correct on prepared data and 97.55 percent with scaling.](figures/grid.svg)
 
-**Each square represents one choice of `C` and `gamma`.** The percentage counts how many training rows the model classified correctly when each row took its turn in a validation fold. The outlined winner was `C = 8` and `gamma = 2⁻¹¹` in both searches. The [direct LIBSVM scores](../benchmarks/results/phase-05/scores.csv) matched both CUDA builds for every setting. The 1,000 test rows played no part in this choice.
+**Each square represents one choice of `C` and `gamma`.** The percentage counts how many training rows the model classified correctly when each row took its turn in a validation fold. The outlined winner was `C = 8` and `gamma = 2⁻¹¹` in both searches. The [direct LIBSVM scores](../benchmarks/archive/phase-05/scores.csv) matched both CUDA builds for every setting. The 1,000 test rows played no part in this choice.
 
 ## 7. Peak memory
 
@@ -74,7 +74,7 @@ Bars show the largest peak across 12 processes per version, with two jobs per pr
 
 The lines show uncertainty in each accuracy estimate (approximate 95% Wilson intervals, assuming independent rows). Testing repeatedly on the same digits adds no new evidence about accuracy. The [five-way rerun](../benchmarks/results/five-way/README.md#did-the-models-agree) checks that the saved CUDA model agrees with predictions made before saving.
 
-[Prepared predictions](../benchmarks/results/phase-05/prepared-held.csv) · [Scaled predictions](../benchmarks/results/phase-05/automatic-held.csv)
+[Prepared predictions](../benchmarks/archive/phase-05/prepared-held.csv) · [Scaled predictions](../benchmarks/archive/phase-05/automatic-held.csv)
 
 ## Reproduction
 
@@ -93,4 +93,4 @@ python -c "from pathlib import Path; import shutil; [shutil.copyfile(p, Path('do
 
 ### Measure the size curve again
 
-Follow the [three-method scaling protocol](../benchmarks/results/scaling/README.md#reproduction). For the other inputs, see the [five-way protocol](../benchmarks/phase-05.md#reproduce-the-linux-measurements) and [toolkit study](../benchmarks/results/release/README.md#reproduction). Keep private run directories separate from the recorded CSV files.
+Follow the [three-method scaling protocol](../benchmarks/results/scaling/README.md#reproduction). For the other inputs, see the [five-way protocol](../benchmarks/five-way-protocol.md#reproduce-the-linux-measurements) and [toolkit study](../benchmarks/results/release/README.md#reproduction). Keep private run directories separate from the recorded CSV files.

@@ -1,6 +1,6 @@
 # Phase 3 · CPU and CUDA crossover on Gisette
 
-26 December 2026 · [Reproduction steps](../../README.md#reproduce-the-crossover-study) · [Paired results](summary.csv) · [Timings and hashes](timings.csv) · [Candidate scores](scores.csv) · [Held-out accuracy](accuracy.csv)
+26 December 2026 · [Reproduction steps](../../README.md#reproduce-the-archived-pilots) · [Paired results](summary.csv) · [Timings and hashes](timings.csv) · [Candidate scores](scores.csv) · [Held-out accuracy](accuracy.csv)
 
 **With CUDA 11.7**, a fresh process on prepared data favored CPU at 2,000 and 4,000 rows and CUDA at 6,000. The crossover lies between the last two measurements. With fold-specific scaling, CUDA led at every tested size, though only by about 3% at 2,000 rows. The warm repeat favored CUDA in all 18 pairs. See the [updated size study](../../../docs/figures.md#2-runtime-by-training-size) for CUDA 13.5.1.
 
@@ -21,7 +21,7 @@ Times are medians in seconds for three runs per backend. Speedup is the median o
 
 Median CUDA backend initialization across the 18 processes fell from 654 ms to 0.88 ms on the second pass. This explains much of the first-run penalty. A warm process also benefits from CPU runtime state and file caching. Separate command-line launches pay startup each time.
 
-Of the two primary workloads, only automatic scaling at 6,000 rows exceeded the 1.20× target from a fresh process. Prepared data at 4,000 rows fell short in all three pairs. The [release evaluation](../release/README.md) used 12 paired trials per workload and required at least 11 CUDA wins.
+Of the two primary workloads, only automatic scaling at 6,000 rows exceeded the 1.20× target from a fresh process. Prepared data at 4,000 rows fell short in all three pairs. The [release evaluation](../../results/release/README.md) used 12 paired trials per workload and required at least 11 CUDA wins.
 
 ## Correctness
 

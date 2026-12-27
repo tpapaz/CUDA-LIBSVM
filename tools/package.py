@@ -32,14 +32,19 @@ def source():
     groups = {
         "src/v2": "data.hpp kernel.cpp kernel.cu kernel.hpp main.cpp scaling.hpp search.cpp search.hpp train.cpp",
         "tests": "api.cpp cli.py pilot.py training.py",
-        "docs": "figures.md package.md phase-04.md release.md training.md",
-        "benchmarks": ("README.md phase-05.md requirements-study.txt check_export.cpp kernel.cpp pilot.cpp "
+        "docs": "figures.md package.md release.md training.md",
+        "benchmarks": ("README.md five-way-protocol.md requirements-study.txt check_export.cpp kernel.cpp pilot.cpp "
                        "refit_omp.cpp crossover_report.py exports.py external.py figures.py measure.py "
                        "measure_crossover.py measure_refits.py plot_crossover.py plot_refits.py plot_solvers.py "
                        "prepare.py startup.py study.py study_collect.py study_report.py summarize_scaling.py "
                        "training_report.py"),
     }
     results = {
+        "five-way": "",
+        "scaling": "scores.csv accuracy.csv",
+        "release": "curve.csv cli.csv",
+    }
+    archive = {
         "pilot-01": "scores.csv heldout.csv",
         "pilot-02": "scores.csv",
         "pilot-03": "scores.csv search-times.png",
@@ -49,10 +54,7 @@ def source():
         "phase-05": ("attempts.csv inputs.csv manifest.json original-folds.csv original-grid.csv "
                      "pairs.csv release.csv scores.csv summary.csv paired.png "
                      "prepared-cv.csv prepared-held.csv automatic-cv.csv automatic-held.csv small-cv.csv small-held.csv"),
-        "five-way": "",
-        "scaling": "scores.csv accuracy.csv",
         "startup": "",
-        "release": "curve.csv cli.csv",
     }
     return select(ROOT, [
         "CMakeLists.txt", "VERSION", "CITATION.cff", "README.md", "NOTICE.md", "CHANGELOG.md",
@@ -61,6 +63,9 @@ def source():
         *[f"{folder}/{file}" for folder, data in groups.items() for file in data.split()],
         *[f"docs/figures/{name}.svg" for name in FIGURES],
         *[f"benchmarks/results/{folder}/{file}" for folder, data in results.items()
+          for file in ("README.md", "timings.csv", *data.split())],
+        "benchmarks/archive/README.md", "benchmarks/archive/phase-04.md",
+        *[f"benchmarks/archive/{folder}/{file}" for folder, data in archive.items()
           for file in ("README.md", "timings.csv", *data.split())],
     ])
 

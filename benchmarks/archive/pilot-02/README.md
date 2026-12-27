@@ -1,6 +1,6 @@
 # Phase 2 follow-up · pilot-02
 
-26 December 2026 · branch `v2` · base `ed1259b9c3c13c2d599996827946619c41389580` plus this follow-up. [Reproduction steps](../../README.md#repeat-the-phase-2-scaling-experiments) · [Raw timings](timings.csv) · [Scores](scores.csv) · [First pilot](../pilot-01/README.md)
+26 December 2026 · branch `v2` · base `ed1259b9c3c13c2d599996827946619c41389580` plus this follow-up. [Reproduction steps](../../README.md#reproduce-the-archived-pilots) · [Raw timings](timings.csv) · [Scores](scores.csv) · [First pilot](../pilot-01/README.md)
 
 **A second search benefits from an initialized CUDA context.** With the fastest tested CPU search baseline on 6,000 Gisette rows, CUDA was 1.033× as fast on the first search and 1.234× on the second. The pair together reached 1.121×.
 
@@ -31,7 +31,7 @@ Including input loading reduced the second-search ratio at 16 threads to 1.193×
 
 All 96 searches agreed within each dataset on all nine candidate scores and the chosen parameters. Both original datasets reproduced the first pilot's scores. The larger Gisette search selected C = 8 and gamma = 2⁻¹¹ with 5,838/6,000 correct (97.30% cross-validation). The 9,000-row sample scored 8,910/9,000, equal to its majority-class baseline. These measurements do not establish held-out quality. Linux CPU and CUDA tests and native Windows CPU tests passed.
 
-A standalone invocation pays the full initialization cost. Repeated searches in one process spread that cost across calls. The [third pilot](../pilot-03/README.md) measured the effect of running solver fits in parallel. The [release study](../release/README.md) reports first and second calls separately.
+A standalone invocation pays the full initialization cost. Repeated searches in one process spread that cost across calls. The [third pilot](../pilot-03/README.md) measured the effect of running solver fits in parallel. The [release study](../../results/release/README.md) reports first and second calls separately.
 
 ## Measurement protocol
 

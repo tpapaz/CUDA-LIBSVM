@@ -15,9 +15,9 @@ This toolkit comparison and the [original four-size curve](curve.csv) predate th
 | 6,000 automatic | 12.9 | 13.360 s | 8.214 s | 1.629× | 1.619–1.632× | 1.600–1.634× |
 | 6,000 automatic | 13.5.1 | 13.360 s | 8.170 s | 1.636× | 1.612–1.641× | 1.605–1.649× |
 
-[All timings](timings.csv) · [Earlier CUDA 11.7 results](../phase-05/README.md) · [Startup controls](../startup/README.md)
+[All timings](timings.csv) · [Earlier CUDA 11.7 results](../../archive/phase-05/README.md) · [Startup controls](../../archive/startup/README.md)
 
-Each speedup is the median of twelve paired CPU/GPU ratios. On the prepared data, the [earlier CUDA 11.7 build](../phase-05/README.md#paired-release-test) achieved 0.855×. The new builds both initialize CUDA while parsing the file. The earlier comparison also used a different toolkit, so the improvement combines both changes.
+Each speedup is the median of twelve paired CPU/GPU ratios. On the prepared data, the [earlier CUDA 11.7 build](../../archive/phase-05/README.md#paired-release-test) achieved 0.855×. The new builds both initialize CUDA while parsing the file. The earlier comparison also used a different toolkit, so the improvement combines both changes.
 
 **Choosing a toolkit.** Comparing the two GPU times within each trial, 13.5.1 reduced median paired elapsed time by 1.32% on prepared data and 0.38% with automatic scaling. It finished first in 8 and 10 of the 12 trials, respectively. On prepared data, median time for input and initialization together was 275 ms on 12.9 and 248 ms on 13.5.1. Distance computation took 322 and 324 ms. These measurements favor 13.5.1 for fresh jobs on this system. They give little reason to replace a working 12.9 installation for throughput alone.
 
@@ -38,10 +38,10 @@ All 72 fresh processes completed both jobs. Every one of the 144 jobs matched th
 
 | Workload | Best five-fold result | Held-out correct | API vs. upstream prediction differences |
 | --- | ---: | ---: | ---: |
-| Prepared | 3,875 / 4,000 | [977 / 1,000](../phase-05/prepared-held.csv) | 0 |
-| Automatic | 5,853 / 6,000 | [981 / 1,000](../phase-05/automatic-held.csv) | 0 |
+| Prepared | 3,875 / 4,000 | [977 / 1,000](../../archive/phase-05/prepared-held.csv) | 0 |
+| Automatic | 5,853 / 6,000 | [981 / 1,000](../../archive/phase-05/automatic-held.csv) | 0 |
 
-Both libraries and the upstream tools agreed on every held-out label. As before, 16 features present in the validation set were absent from the fitted range and mapped to zero. On the small sample, the optimized CPU and both CUDA commands matched all [110 original grid scores](../phase-05/original-grid.csv), selected C = 512 and gamma = 0.03125 with 85/100 correct and produced identical models.
+Both libraries and the upstream tools agreed on every held-out label. As before, 16 features present in the validation set were absent from the fitted range and mapped to zero. On the small sample, the optimized CPU and both CUDA commands matched all [110 original grid scores](../../archive/phase-05/original-grid.csv), selected C = 512 and gamma = 0.03125 with 85/100 correct and produced identical models.
 
 ## Installed command
 
@@ -56,13 +56,13 @@ The command generates its own stratified folds with seed 42. The best scores wer
 
 ## Protocol
 
-Use the [Phase 5 release test](../../phase-05.md#frozen-before-timing) unchanged for each toolkit. Keep the same [hardware, driver, solver and compiler](../phase-05/manifest.json), [input hashes](../phase-05/inputs.csv), saved folds, nine candidates, and eight physical cores. The build uses the startup changes in this tree on top of `67efacf`. No machine-wide configuration changes are required.
+Use the [Phase 5 release test](../../five-way-protocol.md#frozen-before-timing) unchanged for each toolkit. Keep the same [hardware, driver, solver and compiler](../../archive/phase-05/manifest.json), [input hashes](../../archive/phase-05/inputs.csv), saved folds, nine candidates, and eight physical cores. The build uses the startup changes in this tree on top of `67efacf`. No machine-wide configuration changes are required.
 
 For each workload, run 12 trials with one optimized CPU process and two CUDA processes per trial. Use CUDA 12.9 (nvcc 12.9.86, runtime 12.9.79, cuBLAS 12.9.2.10) and CUDA 13.5.1 (nvcc 13.5.79, runtime 13.5.76, cuBLAS 13.11.0.59) with default module loading. Use the same CPU build in all trials. Run sequentially, CPU first on odd trials and last on even trials, reversing the relative GPU order in half the trials.
 
 Time the first training job in each process from input reading through model and optional range export. Include startup, transfers, cross-validation and final fit. The pilot uses the production initialization routine with the saved folds. Compare each GPU time with the same trial's CPU time. Each workload requires a median paired ratio of at least 1.20× and at least 11 CUDA wins out of 12. Report all measurements and the second-smallest to second-largest interval. A second full job in each process measures context reuse separately. Only the first jobs determine the release result.
 
-Check every job against the [shared reference](../phase-05/README.md) for all nine scores, out-of-fold predictions, winner and work counts. For a fresh run, verify the model and range hashes against the [current writer](../five-way/timings.csv). Compare each CUDA library's public API predictions with upstream LIBSVM on the 1,000 reserved validation rows per workload. Identical exports share one prediction check. Verify the 110-pair preset separately on the small sample.
+Check every job against the [shared reference](../../archive/phase-05/README.md) for all nine scores, out-of-fold predictions, winner and work counts. For a fresh run, verify the model and range hashes against the [current writer](../five-way/timings.csv). Compare each CUDA library's public API predictions with upstream LIBSVM on the 1,000 reserved validation rows per workload. Identical exports share one prediction check. Verify the 110-pair preset separately on the small sample.
 
 One preliminary correctness run stopped on a load check. All eight Linux tests subsequently passed with a two-core test budget on each of CUDA 12.9 and 13.5.1. CUDA 11.7 also passed the eight compatibility tests. All timed trials ran with eight cores and completed without exclusions.
 
@@ -86,7 +86,7 @@ python "$ROOT/benchmarks/startup.py" report --release --results release-runs
 
 Use a free GPU and the same CPU allocation throughout. Optionally add `--device` and `--prefix` followed by a local scheduling command to the measurement invocation. Keep private run directories separate for each build and set of inputs. Use only a fresh directory for a new comparison.
 
-Run `python benchmarks/startup.py report --release` from the checkout root to summarize the [saved measurements](timings.csv) offline with the Python standard library. The [startup study](../startup/README.md#reproduction) explains the columns. The `first_call` duration is inside `load`. Total time also includes final scaling and building feature rows, which have no individual timing columns. The two measurements from each process share peak memory samples.
+Run `python benchmarks/startup.py report --release` from the checkout root to summarize the [saved measurements](timings.csv) offline with the Python standard library. The [startup study](../../archive/startup/README.md#reproduction) explains the columns. The `first_call` duration is inside `load`. Total time also includes final scaling and building feature rows, which have no individual timing columns. The two measurements from each process share peak memory samples.
 
 ### Repeating the command check
 

@@ -24,7 +24,7 @@ export OMP_NUM_THREADS=2
 
 ### Windows
 
-Use PowerShell 7.4 or newer with the x64 Microsoft C++ and OpenMP runtimes available. Set `CUDA_PATH` to the matching toolkit directory.
+Use PowerShell 7.4 or newer (Windows PowerShell 5.1 writes UTF-16 on `>` redirection, which breaks `svm-predict`) with the x64 Microsoft C++ and OpenMP runtimes available. Set `CUDA_PATH` to the matching toolkit directory.
 
 ```powershell
 $env:PATH = "$PWD\bin;$env:CUDA_PATH\bin\x64;$env:CUDA_PATH\bin;$env:PATH"
@@ -67,7 +67,9 @@ cmake --build build --parallel 2
 .\build\train_example.exe examples/train.svm first.model examples/train.svm second.model
 ```
 
-Both jobs run in one process. Each job learns new ranges, performs a separate search and saves its own model. The second benefits from an initialized CUDA context. The source archive includes the full training guide, benchmark evidence and troubleshooting steps.
+Both jobs run in one process. Each job learns new ranges, performs a separate search and saves its own model. The second benefits from an initialized CUDA context.
+
+For full documentation, see the online [Training & API guide](https://github.com/tpapaz/CUDA-LIBSVM/blob/master/docs/training.md), [Troubleshooting](https://github.com/tpapaz/CUDA-LIBSVM/blob/master/docs/training.md#troubleshooting), [Benchmark figures](https://github.com/tpapaz/CUDA-LIBSVM/blob/master/docs/figures.md) and [legacy v1.2 tag](https://github.com/tpapaz/CUDA-LIBSVM/tree/v1.2). Those guides, recorded benchmark results and reproduction scripts are also included in the source archive (raw datasets such as UCI Gisette are separate downloads).
 
 The `share/cuda_libsvm` directory contains the project license, third-party notices, LIBSVM copyright, changelog and citation metadata.
 

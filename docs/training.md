@@ -84,7 +84,7 @@ If you only need the trainer and C++ library, set `-DBUILD_TESTING=OFF` and skip
 
 The first line of [examples/train.svm](../examples/train.svm) is `-1 1:-5 2:-1`. The class label is `-1`. Feature 1 has value `-5` and feature 2 has value `-1`. Use one example per line with an integer label and positive feature indices in increasing order. Missing features count as zero. Each class needs at least as many rows as there are folds.
 
-Run the commands below from the project root with an unused model name. On Windows, use PowerShell 7.4 or newer for output redirection.
+Run the commands below from the project root with an unused model name. On Windows, use PowerShell 7.4 or newer for output redirection (Windows PowerShell 5.1 writes UTF-16 on `>`, which breaks `svm-predict`).
 
 ```sh
 cuda-libsvm --version
@@ -109,7 +109,7 @@ The [upstream LIBSVM 3.37 scaler](https://github.com/cjlin1/libsvm/blob/v337/svm
 | `--scale minmax` | Learn [−1, 1] ranges independently on the training rows of each fold. Refit ranges on all training rows after selection. Omit for prepared features. |
 | `--c LIST` | Comma-separated positive costs. Default 0.5, 2 and 8. |
 | `--gamma LIST` | Comma-separated positive gamma values. Default 2⁻¹⁵, 2⁻¹³ and 2⁻¹¹. |
-| `--preset original` | Original [grid.py](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) grid. Eleven costs 2⁻⁵ through 2¹⁵ in exponent steps of 2 and ten gammas 2³ through 2⁻¹⁵ in exponent steps of −2. Use separately from explicit lists. |
+| `--preset original` | Original [grid.py](https://github.com/tpapaz/CUDA-LIBSVM/blob/v1.2/binaries/linux/tools/grid.py) grid. Eleven costs 2⁻⁵ through 2¹⁵ in exponent steps of 2 and ten gammas 2³ through 2⁻¹⁵ in exponent steps of −2. Use separately from explicit lists. |
 
 For a custom search on prepared features, run the following.
 
@@ -120,6 +120,30 @@ cuda-libsvm train examples/train.svm --preset original --output grid.model
 ```
 
 The original preset restores the 110 parameter pairs from v1.2. The v2 rules for scaling and splitting the data still apply, so older experiments may give different scores.
+
+### Migrating from v1.2
+
+If you previously ran [`svm-train-gpu` via `easy.py` or `grid.py`](https://github.com/tpapaz/CUDA-LIBSVM/tree/v1.2), replace that pipeline with a single `cuda-libsvm train` call:
+
+```sh
+# v1.2 (run from tools/: global pre-CV scaling + 110 separate ../svm-train-gpu processes)
+python easy.py ../train.svm
+# or, on already-scaled input:
+python grid.py -svmtrain ../svm-train-gpu ../train_scaled.svm
+
+# v2 (single process, leakage-free per-fold scaling, standard LIBSVM 3.37 model)
+cuda-libsvm train train.svm --scale minmax --preset original --output model
+```
+
+| v1.2 workflow | v2 equivalent |
+| --- | --- |
+| `svm-train-gpu` | `cuda-libsvm train` (replaces the modified LIBSVM 3.17 binary) |
+| `grid.py` 110-pair default grid | `--preset original` |
+| `easy.py` scaling step | `--scale minmax` (fitted independently inside each fold, then refit on all training rows) |
+| `svm-predict` | Unchanged — saved `.model` and `.range` files use standard LIBSVM 3.37 formats |
+| FP32 `cublasSgemv` + CPU `exp` | Automatic FP64 `cublasDgemm` + GPU kernels with cancellation fallback |
+
+Note that v2 intentionally uses per-fold scaling and deterministic stratified folds rather than v1.2's pre-CV scaling and unseeded splits, so exact cross-validation counts may differ. The original v1.2 source and binaries remain at tag [`v1.2`](https://github.com/tpapaz/CUDA-LIBSVM/tree/v1.2).
 
 ### Files to keep
 

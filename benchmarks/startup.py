@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 
 from exports import checksum, upstream_predictions
-from study import BASE, FIVE_WAY, HERE, PRIMARY, observe
+from study import BASE, FIVE_WAY, HERE, PRIMARY, RESULTS, observe
 from study_collect import TOOLS, check_api, write
 from study_report import read
 
@@ -185,4 +185,5 @@ if __name__ == "__main__":
         args.results = args.results or Path(study + "-runs")
         measure(args)
     else:
-        report(args.results or HERE / "results" / study, args.release)
+        default_dir = RESULTS / "release" if args.release else HERE / "archive" / "startup"
+        report(args.results or default_dir, args.release)

@@ -1,6 +1,6 @@
 # Phase 2 · Parallel LIBSVM fits
 
-26 December 2026 · [Reproduce the study](../../README.md#compare-serial-and-parallel-fits) · [Raw timings](timings.csv) · [Candidate scores](scores.csv) · [Earlier thread comparison](../pilot-02/README.md)
+26 December 2026 · [Reproduce the study](../../README.md#reproduce-the-archived-pilots) · [Raw timings](timings.csv) · [Candidate scores](scores.csv) · [Earlier thread comparison](../pilot-02/README.md)
 
 **Parallel fits roughly halved first-search time on both backends** for 6,000 Gisette rows and 16 threads. With both paths parallel, CUDA's additional advantage was 1.073× on the first search and 1.555× on the second. At 4,000 rows the CPU won the first search at this thread budget.
 
@@ -19,7 +19,7 @@ Median search times in seconds on 6,000 Gisette rows with a 16-thread budget. Ea
 
 The fit and validation stage alone fell from 2.706 to 0.467 seconds in the second CUDA search, a median paired speedup of 5.79×. Matrix work and startup still contribute to total time. Including input loading, parallel CUDA versus parallel CPU at 16 threads reached 1.064× on the first 6,000-row search and 1.448× on the second. Over both searches including loading, the ratio was 1.224× at 6,000 rows and 1.042× at 4,000.
 
-These three-pair experiments measured search with prepared features. The [release study](../release/README.md) retained the parallel CPU baseline and included startup, automatic scaling, final fitting and model export.
+These three-pair experiments measured search with prepared features. The [release study](../../results/release/README.md) retained the parallel CPU baseline and included startup, automatic scaling, final fitting and model export.
 
 ### Additional CUDA benefit with both solvers parallel
 

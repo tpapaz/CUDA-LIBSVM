@@ -1,6 +1,6 @@
 # Comparing five SVM workflows on Gisette
 
-The [current comparison](results/five-way/README.md) repeats the [original Phase 5 study](results/phase-05/README.md) with CUDA 13.5.1 for v2. The CUDA worker starts the runtime while reading the input, just like the training command. The CPU and GPU paths share the distance correction. All native workers, including the direct LIBSVM baseline, use the same higher-precision model writer. We checked the recorded results with upstream LIBSVM 3.37 tools. The bundled `svm-scale` now writes up to 17 significant digits per feature. Scaling the test rows happens after timing. The solver and `svm-predict` are unchanged.
+The [current comparison](results/five-way/README.md) repeats the [original Phase 5 study](archive/phase-05/README.md) with CUDA 13.5.1 for v2. The CUDA worker starts the runtime while reading the input, just like the training command. The CPU and GPU paths share the distance correction. All native workers, including the direct LIBSVM baseline, use the same higher-precision model writer. We checked the recorded results with upstream LIBSVM 3.37 tools. The bundled `svm-scale` now writes up to 17 significant digits per feature. Scaling the test rows happens after timing. The solver and `svm-predict` are unchanged.
 
 ## Frozen before timing
 
@@ -69,9 +69,9 @@ On a workstation with Python 3.10+ and Matplotlib, run the following from the re
 python benchmarks/study.py figures --output build/comparison
 ```
 
-The default combines the [new timings](results/five-way/timings.csv) with the [shared scores and prediction tables](results/phase-05/README.md#prediction-checks). It rechecks the schedule, candidate grid, counts and labels before generating `summary.csv`, `pairs.csv`, `release.csv` and `paired.png`. To analyze a fresh collection, add `--results build/study/results`. For the earlier comparison, use `--results benchmarks/results/phase-05`.
+The default combines the [new timings](results/five-way/timings.csv) with the [shared scores and prediction tables](archive/phase-05/README.md#prediction-checks). It rechecks the schedule, candidate grid, counts and labels before generating `summary.csv`, `pairs.csv`, `release.csv` and `paired.png`. To analyze a fresh collection, add `--results build/study/results`. For the earlier comparison, use `--results benchmarks/archive/phase-05`.
 
-Record the hardware, versions, source revision, changes and exceptions for a new run using the [manifest](results/phase-05/manifest.json) and [attempt log](results/phase-05/attempts.csv) as templates. Keep paths, process IDs, raw logs, environment dumps, source datasets and serialized models private.
+Record the hardware, versions, source revision, changes and exceptions for a new run using the [manifest](archive/phase-05/manifest.json) and [attempt log](archive/phase-05/attempts.csv) as templates. Keep paths, process IDs, raw logs, environment dumps, source datasets and serialized models private.
 
 ## Reading the CSV files
 

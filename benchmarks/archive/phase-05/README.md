@@ -1,10 +1,10 @@
 # Phase 5 · Five implementations on Gisette
 
-26 December 2026 · [Protocol and reproduction](../../phase-05.md) · [Run manifest](manifest.json) · [Inputs](inputs.csv) · [Excluded attempts](attempts.csv)
+26 December 2026 · [Protocol and reproduction](../../five-way-protocol.md) · [Run manifest](manifest.json) · [Inputs](inputs.csv) · [Excluded attempts](attempts.csv)
 
-This is the original CUDA 11.7 study. See the [five-way rerun with CUDA 13.5.1](../five-way/README.md) for the current distance calculation and model export.
+This is the original CUDA 11.7 study. See the [five-way rerun with CUDA 13.5.1](../../results/five-way/README.md) for the current distance calculation and model export.
 
-**Initial decision with CUDA 11.7 — hold the release.** With automatic scaling on 6,000 training rows, CUDA shortened training by 4.60 seconds at the median and won every pair. On 4,000 prepared rows the optimized CPU finished first every time. Both workloads must pass. See the [subsequent release benchmarks](../release/README.md) for CUDA 12.9 and 13.5.1.
+**Initial decision with CUDA 11.7 — hold the release.** With automatic scaling on 6,000 training rows, CUDA shortened training by 4.60 seconds at the median and won every pair. On 4,000 prepared rows the optimized CPU finished first every time. Both workloads must pass. See the [subsequent release benchmarks](../../results/release/README.md) for CUDA 12.9 and 13.5.1.
 
 ![All twelve paired speedups fall below one for prepared data and exceed 1.5 for automatic scaling](paired.png)
 
@@ -35,7 +35,7 @@ Measured on one RTX A6000 and an i9-14900K with an eight-core budget. Time is th
 
 **Reuse control.** Rebuilding distances and kernels for every candidate took 7.202 seconds on prepared data and 79.515 seconds with automatic scaling. With reuse, distance counts during search fell from 9 to 1 and from 45 to 5, respectively. All searches still performed 45 fits. The control also has fewer fits available to schedule at once.
 
-**Limits of the comparison.** Direct LIBSVM runs independent fits concurrently and refits the winner serially. The two external Python workflows train a fresh model per candidate and fold, with different loaders, solvers and export formats. ThunderSVM used its standard float kernels after the double build failed. cuML received double inputs. Both optimized paths use double distances. The external results describe these specific workflows. Only the matched CPU/CUDA pairs determine release performance. See [summary and spreads](summary.csv) and [sampling details](../../phase-05.md#reading-the-csv-files).
+**Limits of the comparison.** Direct LIBSVM runs independent fits concurrently and refits the winner serially. The two external Python workflows train a fresh model per candidate and fold, with different loaders, solvers and export formats. ThunderSVM used its standard float kernels after the double build failed. cuML received double inputs. Both optimized paths use double distances. The external results describe these specific workflows. Only the matched CPU/CUDA pairs determine release performance. See [summary and spreads](summary.csv) and [sampling details](../../five-way-protocol.md#reading-the-csv-files).
 
 ## Prediction checks
 

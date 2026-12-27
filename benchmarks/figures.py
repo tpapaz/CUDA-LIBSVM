@@ -10,7 +10,7 @@ from matplotlib.ticker import MaxNLocator, NullLocator, StrMethodFormatter
 
 from prepare import CURVE_SIZES
 from startup import PASSES, schedule
-from study import BASE, FIVE_WAY, PRIMARY
+from study import BASE, FIVE_WAY, PRIMARY, RESULTS
 from study_report import read, scaling_times, validate
 
 INK, DIM, GRID = "#20252a", "#4d565d", "#dfe3e6"
@@ -18,7 +18,7 @@ CPU, GPU, OTHER = "#41474c", "#00746a", "#90999e"
 LABELS = ("4,000 prepared rows", "6,000 scaled rows")
 METHODS = {"cuda": "CUDA-LIBSVM v2", "cpu": "Optimized CPU", "cuml": "NVIDIA cuML",
            "thunder": "ThunderSVM", "reference": "LIBSVM 3.37"}
-RELEASE = BASE.parent / "release"
+RELEASE = RESULTS / "release"
 
 
 def page(title, note, height=4.5):
@@ -282,7 +282,7 @@ def accuracy(runs):
 
 def render(output):
     runs, scores = validate(FIVE_WAY, BASE)
-    times = scaling_times(BASE.parent / "scaling")
+    times = scaling_times(RESULTS / "scaling")
     rows = read(RELEASE / "timings.csv")
     expected = [(n, i, v, state) for n, i, v in schedule(True) for state in PASSES]
     if [(r["dataset"], int(r["trial"]), r["variant"], r["pass"]) for r in rows] != expected:

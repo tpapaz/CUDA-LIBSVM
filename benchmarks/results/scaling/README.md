@@ -83,7 +83,7 @@ python3 "$ROOT/benchmarks/crossover_report.py" "$OUT" runs --release
 
 Use the same eight physical cores and an available GPU throughout. On shared equipment, append `--prefix` followed by a local resource-checking launcher to the last two commands. Keep logs, raw data, models and machine configuration private. The report writes `timings.csv`, `scores.csv` and `accuracy.csv` under `runs`. The [gallery instructions](../../../docs/figures.md#reproduction) rebuild the plots from the recorded CSV files without a GPU.
 
-The report writes the three CSV files after verifying the predictions. It then checks for identical model bytes across methods. That last check returned a nonzero exit status for the 5,000-row case above. The separate [release criteria](../../phase-05.md#frozen-before-timing) are unchanged.
+The report writes the three CSV files after verifying the predictions. It then checks for identical model bytes across methods. That last check returned a nonzero exit status for the 5,000-row case above. The separate [release criteria](../../five-way-protocol.md#frozen-before-timing) are unchanged.
 
 For the API check, use a separate directory for each size. Link the training file as `prepared.svm` or `automatic.svm` and the matching test file as `prepared.held` or `automatic.held`. Run `check_export` with the mode, winning `C`, winning `gamma` and a new model filename. Compare the output files with the timed CUDA export and the printed labels with `svm-predict`. The label hashes use comma-separated labels in row order, without a trailing newline.
 

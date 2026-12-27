@@ -78,7 +78,7 @@ cmake --install $out --prefix $dest --component inference
 
 ## Assemble and inspect
 
-1. Confirm the [release criteria](../benchmarks/phase-05.md#frozen-before-timing) and [paired results](../benchmarks/results/five-way/README.md#paired-trials). Run `python benchmarks/study.py figures --output build/comparison` from the source root to regenerate the tables, including `release.csv`.
+1. Confirm the [release criteria](../benchmarks/five-way-protocol.md#frozen-before-timing) and [paired results](../benchmarks/results/five-way/README.md#paired-trials). Run `python benchmarks/study.py figures --output build/comparison` from the source root to regenerate the tables, including `release.csv`.
 2. On the machine producing the figure archive, [render the gallery](figures.md#reproduction) into `build/figures`. Review the SVG, PDF and PNG exports. The packaging script checks that the SVGs match the documentation.
 3. On each platform, put both corresponding toolkit runtime library directories on the loader path for this shell so the package tool can check both executables. Use a new destination. Omit `--figures build/figures` if the figure archive has already been produced elsewhere.
 
@@ -102,7 +102,7 @@ Get-Content SHA256SUMS | ForEach-Object {
 
 ### Check a model on both platforms
 
-Follow the [installed command protocol](../benchmarks/results/release/README.md#repeating-the-command-check) with the [recorded inputs](../benchmarks/results/phase-05/inputs.csv). Compare each Linux model and range with the corresponding SHA-256 values for the first optimized CPU trial in [the current five-way study](../benchmarks/results/five-way/timings.csv). Transfer only the models, range and matching held-out inputs to the Windows test directory. Both platforms use the same commands.
+Follow the [installed command protocol](../benchmarks/results/release/README.md#repeating-the-command-check) with the [recorded inputs](../benchmarks/archive/phase-05/inputs.csv). Compare each Linux model and range with the corresponding SHA-256 values for the first optimized CPU trial in [the current five-way study](../benchmarks/results/five-way/timings.csv). Transfer only the models, range and matching held-out inputs to the Windows test directory. Both platforms use the same commands.
 
 ```sh
 svm-predict prepared.held prepared.model prepared.pred
@@ -110,7 +110,7 @@ svm-scale -r automatic.model.range automatic.held > scaled.svm
 svm-predict scaled.svm automatic.model automatic.pred
 ```
 
-Compare the output labels in order to the `p1` column in [prepared-held.csv](../benchmarks/results/phase-05/prepared-held.csv) and [automatic-held.csv](../benchmarks/results/phase-05/automatic-held.csv). The bundled scaler maps 16 unseen features to zero for the automatic workload. The expected scores are 977 and 981 out of 1,000.
+Compare the output labels in order to the `p1` column in [prepared-held.csv](../benchmarks/archive/phase-05/prepared-held.csv) and [automatic-held.csv](../benchmarks/archive/phase-05/automatic-held.csv). The bundled scaler maps 16 unseen features to zero for the automatic workload. The expected scores are 977 and 981 out of 1,000.
 
 ## Maintainer review
 

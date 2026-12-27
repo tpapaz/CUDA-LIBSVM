@@ -1,6 +1,6 @@
 # Phase 5 follow-up · CUDA startup and repeated training
 
-**CUDA 12.9 with initialization during input reading cleared the speed and quality targets on both workloads.** This study tested the pilot. See the [integrated release benchmarks](../release/README.md) for the subsequent library and CLI changes.
+**CUDA 12.9 with initialization during input reading cleared the speed and quality targets on both workloads.** This study tested the pilot. See the [integrated release benchmarks](../../results/release/README.md) for the subsequent library and CLI changes.
 
 ## First job and subsequent job
 
@@ -73,6 +73,6 @@ python "$ROOT/benchmarks/startup.py" report --results startup-runs
 
 As in Phase 5, use an available GPU and an eight-core allocation. Pass `--device` and optionally `--prefix` followed by a local scheduling command to measure. Run with only the matching libraries in each executable's search path. The tested versions were nvcc 11.7.64 with cuBLAS 11.10.1.25, and nvcc 12.9.86 with runtime 12.9.79 and cuBLAS 12.9.2.10. The latter used isolated NVIDIA redistributables. No driver change or persistent service is needed.
 
-From the checkout root, `python benchmarks/startup.py report` summarizes the [saved measurements](timings.csv) offline with the standard library. The measurement driver checks the [existing inputs](../phase-05/inputs.csv), [candidate results](../phase-05/scores.csv) and prediction columns. Fresh runs use the [current export hashes](../five-way/timings.csv) because the model writer now preserves more digits.
+From the checkout root, `python benchmarks/startup.py report` summarizes the [saved measurements](timings.csv) offline with the standard library. The measurement driver checks the [existing inputs](../phase-05/inputs.csv), [candidate results](../phase-05/scores.csv) and prediction columns. Fresh runs use the [current export hashes](../../results/five-way/timings.csv) because the model writer now preserves more digits.
 
 Times are seconds. The variant number identifies the CUDA build. Unqualified variants use the runtime default. For overlap, `load` measures wall time until reading and the first CUDA query have both completed. The `first_call` duration is inside that interval. The `init` column records subsequent backend setup, including later folds during search. For ordinary CUDA runs the first call is already included in `init`. Do not add these overlapping stages to total time. The two rows for one process share its sampled memory peaks in KiB.

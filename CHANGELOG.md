@@ -2,16 +2,27 @@
 
 ## 2.0.0-rc.1
 
-- Added a C++17 library and a training command for dense RBF C-SVC grid search. CUDA computes distances and kernels in double precision. LIBSVM 3.37 runs the solver on the CPU.
-- Reuse distances across gamma values and a kernel across costs and compatible folds. Initialize CUDA during input reading and reuse the context across sequential calls.
-- Added deterministic stratified cross-validation, optional fold-specific min-max scaling and the original 110-pair preset.
-- Export standard RBF models, scaling ranges, scores and fold assignments. Reject output collisions and insufficient memory before starting the affected work.
-- Recompute distances directly for nearly equal vectors with large shared values. Save support-vector features with enough precision to preserve distinct values when LIBSVM reloads the model.
-- The bundled `svm-scale` writes up to 17 significant digits per feature. This keeps nearby values distinct when scaling new rows for `svm-predict`.
-- Added CPU and GPU correctness tests, a five-way comparison and a study of how training time changes with dataset size. The figures can be regenerated from the recorded results.
-- Windows and Linux use CUDA 13.5.1 as the primary toolkit, with compatibility builds for CUDA 12.9.
+### Highlights
 
-The v2 command has a new interface. Use standard LIBSVM prediction tools with exported models. The [historical implementation](https://github.com/tpapaz/CUDA-LIBSVM/tree/e567d31391d51742e1d6fe6cadffa4f9557bd518) remains available for earlier workflows.
+- Added a C++17 static library (`cuda_libsvm::cuda_libsvm`) and `cuda-libsvm train` CLI for dense RBF C-SVC grid search on Windows and Linux. Built on checksum-verified **LIBSVM 3.37** and **CUDA 13.5.1** (primary) with **CUDA 12.9** compatibility builds.
+- Replaced v1.2's FP32 row-by-row `cublasSgemv` loop and CPU `exp(...)` with FP64 `cublasDgemm` and GPU `squared`/`rbf` kernels.
+- Run the entire grid search in a single process: reuse squared distances across `gamma` values, reuse each kernel across `C` values and compatible folds, run CV fits in parallel with OpenMP, and refit the winner with a precomputed kernel.
+- Overlap CUDA initialization with input file reading and reuse the initialized CUDA context across sequential C++ API calls.
+- Added deterministic stratified cross-validation, built-in leakage-free per-fold `--scale minmax`, and `--preset original` (the 110-pair grid from v1.2).
+- Export standard LIBSVM 3.37 RBF models, scaling ranges, candidate scores and fold assignments. Reject output collisions and insufficient host/device memory before starting affected work.
+- Added CPU and GPU correctness tests (local CTest for CPU and GPU; CPU checks in GitHub Actions), a three-method scaling study (500–6,000 rows), a five-way comparison, and offline-reproducible SVG figures.
+
+### Numerical precision
+
+- Recompute squared distances directly when subtracting nearly equal dot products risks cancellation.
+- Write support-vector features with up to 17 significant digits (instead of 8) so reloaded LIBSVM models preserve distinct double-precision values.
+- Write bundled `svm-scale` output with up to 17 significant digits (instead of 6) so nearby inputs near a decision boundary remain distinct for `svm-predict`.
+
+### Breaking changes from v1.2
+
+- `svm-train-gpu` and the bundled `grid.py` / `easy.py` scripts are replaced by `cuda-libsvm train` (see [Migrating from v1.2](https://github.com/tpapaz/CUDA-LIBSVM/blob/master/docs/training.md#migrating-from-v12)).
+- As in v1.2, prediction uses CPU-based LIBSVM tools (`svm-predict`, plus the bundled 17-digit `svm-scale` when models are trained with `--scale minmax`).
+- Prebuilt binaries are distributed via GitHub Releases rather than committed into git. The historical v1.2 source and binaries remain available at tag [`v1.2`](https://github.com/tpapaz/CUDA-LIBSVM/tree/v1.2).
 
 ## 1.2
 

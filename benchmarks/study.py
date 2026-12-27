@@ -12,8 +12,9 @@ from exports import checksum
 from prepare import prepare
 
 HERE = Path(__file__).resolve().parent
-BASE = HERE / "results" / "phase-05"
-FIVE_WAY = HERE / "results" / "five-way" / "timings.csv"
+RESULTS = HERE / "results"
+BASE = HERE / "archive" / "phase-05"
+FIVE_WAY = RESULTS / "five-way" / "timings.csv"
 PRIMARY = ("prepared", "automatic")
 GPU = ("cuda", "thunder", "cuml")
 METHODS = ("reference", "cpu-repeat", "cpu", *GPU)
