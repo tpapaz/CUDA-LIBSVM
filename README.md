@@ -15,13 +15,17 @@ With CUDA-LIBSVM, you can **use labelled examples to classify new data**. Supply
 
 ## Why we rebuilt it
 
-In our [2011 study](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), we trained 20 classifiers to search 50 hours of video. Each shot had up to 6,000 measurements. Trying different SVM settings meant comparing the same shots over and over.
+In our [2011 study](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), we trained 20 classifiers to search 50 hours of video. Each shot had up to 6,000 measurements. Comparing thousands of shots took time.
 
-NVIDIA had introduced [CUDA](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/introduction.html) just a few years earlier, in 2006. It let us use a graphics card with 512 MB of memory to run many of those comparisons at once. LIBSVM still trained the classifiers on the CPU.
+NVIDIA had introduced [CUDA](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/introduction.html) just a few years earlier, in 2006. It let us use a graphics card with 512 MB of memory to compare many shots at once.
 
-Today, GPU acceleration is common in machine learning. Libraries such as [cuML](https://docs.nvidia.com/cuml/latest/api/generated/cuml.svm.SVC/) can train SVMs directly on the GPU. Revisiting our code raised a different question. **Why recalculate the distance between two shots every time we try a new setting?**
+In 2013, [CUDA-LIBSVM v1.2](https://github.com/tpapaz/CUDA-LIBSVM/commit/091f78ae81d3ea6e5a955dd5cd4403effa130223) brought that approach to LIBSVM 3.17 and CUDA 5.5. You could keep using the familiar LIBSVM options for RBF classification. For each pair of settings, the GPU helped build a table of similarities between examples. LIBSVM reused that table across the five rounds of cross-validation and trained the classifiers on the CPU.
 
-The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) launched 110 separate runs. Each recalculated the distances between shots. With `--preset original`, v2 tries all 110 settings in one process. As long as the input values stay fixed, it calculates those distances **once**.
+The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d51742e1d6fe6cadffa4f9557bd518/binaries/linux/tools/grid.py) still launched 110 separate runs by default. Each run recalculated distances between the same examples.
+
+Today, libraries such as [cuML](https://docs.nvidia.com/cuml/latest/api/generated/cuml.svm.SVC/) can train SVMs directly on the GPU. Revisiting our code raised a different question. **How much work could we reuse across settings?**
+
+With `--preset original`, v2 tests the same 110 pairs in one process. If your input values stay fixed, it calculates the distances **once for the entire search**.
 
 ## When to use it
 
