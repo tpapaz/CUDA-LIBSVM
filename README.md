@@ -1,12 +1,21 @@
 # CUDA-LIBSVM v2
 
-CUDA-LIBSVM tunes and trains a support vector machine (SVM) in one command. Give it labelled rows of numbers. It uses an NVIDIA GPU to compare the rows and saves a standard [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) model that can predict labels on a CPU-only machine.
+With CUDA-LIBSVM, you can **use labelled examples to classify new data**. Supply one row of measurements per example. A single command tests different settings for a support vector machine (SVM), trains it with the best settings and saves a standard [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) model.
 
 **Release candidate 2.0.0-rc.1** · [Downloads](https://github.com/tpapaz/CUDA-LIBSVM/releases) · [Package guide](docs/package.md) · [Build from source](docs/training.md#build-and-install) · [C++ example](examples/train.cpp) · [Figures](docs/figures.md)
 
+## What you can do
+
+- **Classify images or video clips.** Use the features you’ve already extracted with a pretrained model. You can try new categories or correct labels without retraining the network.
+- **Spot potential faults in sensor data.** Train on readings you’ve labelled as normal or faulty, then flag new readings for review.
+- **Compare SVM settings faster.** When you try multiple settings, CUDA-LIBSVM reuses the comparisons your NVIDIA GPU has already made between rows.
+- **Run predictions on a CPU.** Train on Windows or Linux, then use the saved model in your existing LIBSVM application without CUDA or Python.
+
+[Try the commands with sample data](#train-and-predict) · [See the benchmark results](#where-cuda-helps)
+
 ## Why we rebuilt it
 
-In our [2011 study](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), we trained 20 classifiers to search 50 hours of video. One looked for buses. Another identified nighttime scenes. A single shot could have 6,000 measurements, and the largest searches compared thousands of shots over and over.
+In our [2011 study](https://repository.tudelft.nl/record/uuid:6716875f-5b40-4e7b-9f9d-24a85c02ee3b), we trained 20 classifiers to search 50 hours of video. Each shot had up to 6,000 measurements. Trying different SVM settings meant comparing the same shots over and over.
 
 NVIDIA had introduced [CUDA](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/introduction.html) just a few years earlier, in 2006. It let us use a graphics card with 512 MB of memory to run many of those comparisons at once. LIBSVM still trained the classifiers on the CPU.
 
@@ -16,10 +25,13 @@ The [v1.2 tuning script](https://github.com/tpapaz/CUDA-LIBSVM/blob/e567d31391d5
 
 ## When to use it
 
-That reuse helps most when each example has many measurements and you need to try several settings. For example, a pretrained image model can give you a row of numbers for each photo. You can tune an SVM on those rows from the command line or C++ and use LIBSVM for prediction without Python.
+You’ll benefit most when you need to **try several settings on thousands of labelled examples**, each with many measurements.
+
+In our [handwritten digit benchmark](#where-cuda-helps), tuning and saving a model on 6,000 automatically scaled examples took about **10 minutes** with direct LIBSVM, **14 seconds** with an optimized CPU version that also reused comparisons and **8 seconds** with CUDA-LIBSVM. All three predicted the same labels for 1,000 test examples.
 
 | Your goal | Where to start |
 | --- | --- |
+| Tune an SVM with a [radial basis function (RBF) kernel](#how-training-works) | Use the [CUDA-LIBSVM command](#train-and-predict) or [C++ library](docs/training.md#c-usage). |
 | Train on a small dataset or use known settings | [LIBSVM](https://www.csie.ntu.edu.tw/~cjlin/libsvm/) on the CPU avoids GPU startup. |
 | Run training and prediction on the GPU | [cuML](https://docs.nvidia.com/cuml/latest/api/generated/cuml.svm.SVC/) for Python or [ThunderSVM](https://github.com/Xtra-Computing/thundersvm) for LIBSVM-style commands. |
 | Fit more rows into limited memory | Try a [linear model or an approximate kernel](https://scikit-learn.org/stable/modules/kernel_approximation.html). Doubling the rows in v2 quadruples the [space for comparisons](docs/training.md#capacity-and-errors). |
@@ -28,7 +40,7 @@ If you’re [choosing a classifier](docs/training.md#choosing-a-classifier), com
 
 ## How training works
 
-Two photos can stay the same distance apart while the model changes how similar it considers them. The radial basis function (RBF) kernel turns distances into similarity scores. The trainer tries different values for two settings.
+The RBF kernel turns the distance between two rows of measurements into a similarity score. You can tune two settings.
 
 - `gamma` controls how quickly similarity falls with distance.
 - `C` controls how strongly the model penalizes training errors.
@@ -39,7 +51,9 @@ The GPU calculates similarities for each `gamma`. LIBSVM 3.37 on the CPU reuses 
 
 ## Train and predict
 
-The included example uses 12 rows, so you can follow the whole search and check the saved model. Choose the [Windows or Linux package](https://github.com/tpapaz/CUDA-LIBSVM/releases) for CUDA 13.5.1 or 12.9. Follow the [setup instructions](docs/package.md#requirements), then run these commands from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
+You can try the whole workflow with [12 labelled rows](examples/train.svm). For example, in `1 1:5 2:1` the first `1` is the label. The two measurements are `5` and `1`.
+
+Choose the [Windows or Linux package](https://github.com/tpapaz/CUDA-LIBSVM/releases) for CUDA 13.5.1 or 12.9. Follow the [setup instructions](docs/package.md#requirements), then run these commands from the project or package root with an unused model name. On Windows use PowerShell 7.4 or newer.
 
 ```sh
 cuda-libsvm --version
@@ -49,6 +63,8 @@ svm-predict scaled.svm toy.model predictions.txt
 ```
 
 Expect `correct=8/12` during tuning and two labels in `predictions.txt`, first `1` then `-1`. Keep `toy.model.range` with the model. Use the bundled `svm-scale` to [preserve precision](docs/training.md#train-and-predict) when you scale new examples. Rounding can change the label of a point close to the decision boundary.
+
+For new examples, keep the measurements in the same order. If the labels are unknown, use `0` as a placeholder and run `svm-predict -q`. This hides the accuracy report, which only makes sense with real labels.
 
 Testing the release candidate? [Report a problem](https://github.com/tpapaz/CUDA-LIBSVM/issues/new) with your OS, GPU model, `cuda-libsvm --version` output and a small example we can reproduce. Remove private data and local paths before posting.
 
