@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.24)
+project(cuda_libsvm_example LANGUAGES CXX)
+find_package(cuda_libsvm CONFIG REQUIRED)
+add_executable(train_example train.cpp)
+target_link_libraries(train_example PRIVATE cuda_libsvm::cuda_libsvm)

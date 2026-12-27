@@ -1,0 +1,4 @@
+stage,outcome,reason,resolution
+ThunderSVM double build,excluded,CUDA sparse multiplication rejected double kernel pointers,Rebuilt the pinned revision using its standard float kernel before timing
+Small preflight 1,excluded,25 ms polling missed the short CPU process,Shortened polling to 1 ms for small jobs and restarted the full small set
+Small preflight 2,excluded,Process launcher wrote an invalid PID,Corrected the launcher and restarted the full small set
